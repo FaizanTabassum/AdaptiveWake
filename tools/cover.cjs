@@ -20,9 +20,10 @@ async function build() {
   const product=await sharp(body).resize(530).extract({left:0,top:84,width:530,height:640}).png().toBuffer()
   const layer=svg(1280,640,`<defs><linearGradient id="pink"><stop stop-color="#ffb589"/><stop offset="1" stop-color="#f393ac"/></linearGradient></defs>`+
     text(125,100,35,700,"#fff","AdaptiveWake",-1.7)+
-    text(68,277,94,700,"#fff","Wake up",-4.8)+text(68,374,94,700,"url(#pink)","on your time.",-4.8)+
-    text(72,453,29,400,"#d6d5e1","A motion-aware alarm for Wear OS",-.6)+
-    text(72,567,18,600,"#ffbb9d","DEADLINE   /   RECOVERY",2.9))
+    text(68,257,88,700,"#fff","A smart alarm",-4.2)+text(68,351,88,700,"url(#pink)","for your watch.",-4.2)+
+    text(72,433,30,400,"#e5e2ef","Set it for 7:00. Already stirring at 6:48?",-.6)+
+    text(72,473,30,400,"#e5e2ef","Your watch can wake you then.",-.6)+
+    text(72,574,18,600,"#ffbb9d","WEAR OS   /   DEADLINE + RECOVERY",2.5))
   const logo=await sharp(asset("mark.svg")).resize(44).png().toBuffer()
   await sharp(asset("sky-dawn.webp")).resize(1280,640,{fit:"fill"}).composite([
     {input:layer},{input:logo,left:69,top:67},{input:product,left:694,top:0}

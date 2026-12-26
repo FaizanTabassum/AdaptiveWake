@@ -68,6 +68,6 @@ The alarm tests exercise window boundaries, interrupted sleep, stale deliveries,
 
 ## Artwork and packaging
 
-The repository includes the artwork. To redraw the assets from the project root, install Node.js and the `sharp` package, then run `node tools/art.cjs` and `node tools/cover.cjs`. The web demo and Wear OS app share the generated backgrounds.
+The repository includes the artwork. To redraw the shared app and web backgrounds and rebuild the social card, install Node.js and the `sharp` package, then run `node tools/art.cjs` and `node tools/cover.cjs` from the project root. The card and interactive demo use the same watch mockup in `docs/assets/case.webp`. Its circular display is centered and spans 540/760 of the image width.
 
 The maintainer's offline release command is `./tools/offline-build.sh --release`. It expects a local PKCS12 keystore in `.signing/wake.p12` with alias `adaptivewake` and its password in `.signing/password`. Neither belongs in Git. Use the debug build for development. The release script signs the non-debuggable APK and writes its SHA-256 checksum alongside it.

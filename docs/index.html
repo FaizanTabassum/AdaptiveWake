@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AdaptiveWake — A motion-aware alarm for Wear OS</title>
-<meta name="description" content="Choose a wake window or aim for 8–9 hours of estimated sleep. Try AdaptiveWake on a virtual Galaxy Watch and install the early Wear OS preview.">
+<title>AdaptiveWake — Smart alarm for Wear OS watches</title>
+<meta name="description" content="Pick the latest time you want to wake up. AdaptiveWake uses wrist movement to decide whether to ring earlier. Try the interactive Wear OS alarm demo.">
 <meta name="theme-color" content="#080910">
-<meta property="og:title" content="AdaptiveWake · Wake up on your time.">
-<meta property="og:description" content="A standalone Wear OS alarm with a little room to move. Try Deadline and Recovery on the interactive watch.">
+<meta property="og:title" content="AdaptiveWake · A smart alarm for your watch">
+<meta property="og:description" content="Set your alarm for 7:00. Already stirring at 6:48? Your watch can ring then. Try it in the interactive Wear OS demo.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://faizantabassum.github.io/AdaptiveWake/assets/cover.jpg">
 <meta property="og:url" content="https://faizantabassum.github.io/AdaptiveWake/">
@@ -34,14 +34,14 @@
 <section class="hero wrap" aria-labelledby="hero-title">
 <div class="intro">
 <div class="kicker"><i></i> Wear OS &nbsp; / &nbsp; Early preview</div>
-<h1 id="hero-title">Wake up<br><em>on your time.</em></h1>
-<p>Give your alarm a little room to move. AdaptiveWake looks for signs you’re stirring and keeps a fixed alarm for the latest time you choose.</p>
-<div class="actions"><a href="#install" class="cta"><svg><use href="#down"/></svg>Get the watch app</a><button class="try" id="try"><svg><use href="#play"/></svg>Try the demo</button></div>
+<h1 id="hero-title">A smart alarm<br> <em>for your watch.</em></h1>
+<p id="intro">Set your alarm for 07:00. If your watch senses you stirring between 06:30 and 07:00, it can ring early. If you stay still, it rings at 07:00.</p>
+<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try"><svg><use href="#down"/></svg>Get the app</a></div>
 <small>Runs on your watch &nbsp;·&nbsp; No phone app or account</small>
 </div>
 <div class="stage" id="demo" aria-label="Interactive watch simulation">
 <div class="product">
-<img src="assets/case.webp" alt="" class="case" width="1520" height="2320" fetchpriority="high">
+<img src="assets/case.webp" alt="" class="case" width="1064" height="1624" fetchpriority="high">
 <div class="face">
 <button id="mode" aria-label="Switch alarm mode">Deadline</button>
 <button id="clock" aria-label="Change latest time">07:00</button>
@@ -60,11 +60,11 @@
 </div>
 <main>
 <section class="wrap section modes" id="modes">
-<div><div class="kicker">Two ways to wake</div><h2>How fixed is<br><em>your morning?</em></h2>
+<div><div class="kicker">Two ways to wake</div><h2>When will<br> <em>it ring?</em></h2>
 <div class="choice"><button data-mode="deadline" aria-pressed="true"><svg><use href="#sun"/></svg>Deadline</button>
-<p>Set the latest time you can get up. Pick a 15, 30, 45 or 60 minute window for an earlier ring if you start moving after estimated sleep.</p></div>
+<p><strong>Need to be up by a certain time?</strong> Choose how early the alarm can ring, from 15 to 60 minutes. During that window, your watch looks for wrist movement in two consecutive 30-second periods after it thinks you’ve been asleep.</p></div>
 <div class="choice"><button data-mode="recovery" aria-pressed="false"><svg><use href="#moon"/></svg>Recovery</button>
-<p>Count estimated sleep, excluding detected awakenings. Look for movement after eight hours and ring at nine hours of estimated sleep or your latest time, whichever comes first.</p></div>
+<p><strong>Have a flexible morning?</strong> Your watch estimates how long you’ve slept, subtracting time it thinks you were awake. After 8 hours of sleep, it can ring when you stir. It rings at 9 hours of sleep or your latest wake time, whichever comes first.</p></div>
 </div>
 <div class="sim">
 <div class="row"><strong id="sampleTitle">Deadline</strong><span>Example night</span></div>
@@ -72,17 +72,17 @@
 <label id="windowLabel">Window <select id="window"><option value="15">15 min</option><option selected value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
 <span id="goal" hidden>Sleep goal <b>8–9 h</b></span></div>
 <div class="timeline" aria-hidden="true"><div class="bars" id="bars"></div><div id="range"></div><div id="marker"></div></div>
-<div class="row times"><span id="first"></span><span id="last"></span></div>
+<div class="row times"><span id="first"></span><span>Wrist movement</span><span id="last"></span></div>
 <div class="outcome" aria-live="polite"><span id="sampleTime"></span><div><strong id="reason"></strong><p id="sampleDetails"></p></div></div>
-<label class="check"><input id="still" type="checkbox"> Simulate a quiet morning</label>
-<button class="link" id="preview">Play on the watch <svg><use href="#play"/></svg></button>
+<label class="check"><input id="still" type="checkbox"> What if I stay still?</label>
+<button class="link" id="preview">Replay this example <svg><use href="#play"/></svg></button>
 </div>
 </section>
 <section id="install" class="section wrap install">
 <div>
 <div class="kicker">Wear OS 3+ &nbsp; / &nbsp; v0.4.0</div>
-<h2>Take it for<br><em>a test run.</em></h2>
-<p>Built for the Galaxy Watch6 Classic. This is an experimental preview. Keep a separate alarm until you’ve checked delivery and battery use on your watch.</p>
+<h2>Install it on<br> <em>your watch.</em></h2>
+<p>You’ll need a watch running Wear OS 3 or later and a computer for setup. This is an early preview. Keep a separate alarm while you test it on your watch.</p>
 <a class="cta download" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.4.0/AdaptiveWake-watch.apk"><svg><use href="#down"/></svg>Download watch APK</a>
 <a class="link" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/tag/v0.4.0">Release notes &amp; checksum <svg><use href="#arrow"/></svg></a>
 </div>
@@ -96,7 +96,7 @@
 <section id="faq" class="section wrap faq">
 <div><div class="kicker">Before bed</div><h2>Good to know.</h2></div>
 <div>
-<details open><summary>What if I don’t move?</summary><p>The fixed alarm is scheduled before tracking starts. It stays set if recording stops. Dismissing an early ring cancels that night’s backup. If the early ring times out, the backup stays armed.</p></details>
+<details open><summary>Will it ring twice?</summary><p>Dismiss an early alarm and you’re done for the morning. If you sleep through it, your watch will try again at your latest wake time. That alarm is set before tracking starts, so it stays scheduled even if tracking stops.</p></details>
 <details><summary>Does it measure sleep stages?</summary><p>No. It uses wrist motion to estimate sleep. Quiet reading can look like sleep and turning in bed can look like waking. Optional heart rate can help flag lost skin contact.</p></details>
 <details><summary>Where does my data go?</summary><p>The app has no internet permission. It stores sensor records on your watch. Clear the app’s storage or uninstall to remove them. The web demo uses invented readings.</p></details>
 <details><summary>Will it work without my phone?</summary><p>Yes, the alarm runs on the watch after installation. Set a fresh alarm each night. Tracking ends after 12 hours. Battery loss, permissions or force-stopping the app can interrupt delivery.</p></details>

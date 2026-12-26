@@ -12,7 +12,7 @@ cleanup() {
 trap cleanup EXIT
 if [[ $# -eq 0 ]]; then
     interactive=true
-    printf 'AdaptiveWake   •   Galaxy Watch\n\n1   Install and open AdaptiveWake\n2   Copy the latest log and show its report\n\n'
+    printf 'AdaptiveWake   •   Wear OS\n\n1   Install and open AdaptiveWake\n2   Copy the latest log and show its report\n\n'
     read -rp 'Choose 1 or 2: ' choice
     case "$choice" in
         1) set -- install ;;

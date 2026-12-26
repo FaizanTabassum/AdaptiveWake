@@ -22,6 +22,13 @@ function render() {
   const {latest, begin, end, wake, recovery, quiet, length} = example()
   const label = recovery ? "Recovery" : "Deadline"
   const ring = state === "ring", set = state === "set"
+  const by = clock(latest)
+  const early = recovery ? "after 8 hours of estimated sleep" : "from " + clock(begin)
+  $("intro").textContent = recovery ?
+    "Wear your watch to bed. After 8 hours of estimated sleep, it can wake you when you start to stir. If you stay still, it rings at 9 hours of sleep or " + by + ", whichever comes first." :
+    "Set your alarm for " + by + ". From " + clock(begin) + ", your watch checks for wrist movement. " +
+    (quiet ? "If you stay still, the alarm waits until " + by + "." :
+      "If you start stirring at " + clock(wake) + ", it can ring then. Stay still and it waits until " + by + ".")
   document.body.classList.toggle("night", recovery)
   document.body.classList.toggle("ringing", ring)
   document.querySelectorAll("[data-mode]").forEach(el => el.setAttribute("aria-pressed", el.dataset.mode === mode))
@@ -30,7 +37,10 @@ function render() {
   $("caption").textContent = ring ? (quiet ? (recovery ? "9h estimated sleep" : "Latest wake time") : "Waking movement") :
     "Tomorrow · " + (recovery ? "8–9h of sleep" : length + " min")
   $("action").textContent = ring ? "Dismiss" : set ? "Wake now" : "Set alarm"
-  $("hint").textContent = ring ? "Demo only · Dismiss to reset" : set ? "Simulating a night · No real alarm set" : "Interactive demo · Tap the time to edit"
+  $("hint").textContent = ring ?
+    "Demo · " + (quiet ? (recovery ? "9 hours of sleep" : "No movement") : "Movement detected") + " · " +
+      (wake === latest ? "On time" : (latest - wake) + " min early") :
+    set ? "Demo · Checking for movement " + early : "Interactive demo · Tap the time to edit"
   $("latest").value = times[mode]
   $("windowLabel").hidden = recovery
   $("goal").hidden = !recovery

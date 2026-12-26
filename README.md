@@ -1,8 +1,10 @@
-[![AdaptiveWake on a Galaxy Watch with a sunrise dial](docs/assets/cover.jpg)](https://faizantabassum.github.io/AdaptiveWake/)
+[![AdaptiveWake smart alarm on a Wear OS watch with a sunrise dial](docs/assets/cover.jpg)](https://faizantabassum.github.io/AdaptiveWake/)
 
 # AdaptiveWake
 
-A standalone **Wear OS smart alarm** built for the Galaxy Watch6 Classic. Pick the latest time you can get up. If your wrist starts moving after a stretch of estimated sleep, AdaptiveWake can ring a little earlier.
+**AdaptiveWake is a smart alarm for Wear OS watches.** Wear your watch to bed and set the latest time you want to wake up. The app uses wrist movement to decide whether to ring a little earlier. Everything runs on the watch.
+
+Say you need to be up by **07:00** and choose a 30-minute window. From **06:30**, the watch looks for signs you’re starting to wake. If it detects sustained movement at **06:48**, it can ring then. If you stay still, it rings at **07:00**.
 
 **[Try the interactive watch](https://faizantabassum.github.io/AdaptiveWake/#demo)** · **[Download the signed APK](https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.4.0/AdaptiveWake-watch.apk)** · **[Setup](https://faizantabassum.github.io/AdaptiveWake/#install)** · **[Release notes & checksum](https://github.com/FaizanTabassum/AdaptiveWake/releases/tag/v0.4.0)**
 

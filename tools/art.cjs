@@ -72,25 +72,3 @@ async function art(night,wide) {
   if(!wide)fs.copyFileSync(dir+name,res+name)
 }
 ;(async()=>{for(const n of [false,true])for(const w of [false,true])await art(n,w)})()
-
-// Machined case and textile band, drawn separately from the interactive face.
-function hardware() {
-  const metal=["1c1b23","9c9393 .08","383944 .13","171821 .3","50535d .52","111218 .72","393e51 .91","878893 .98","18191f"]
-  const defs=gradient("shell",metal,'x2=".85" y2="1"')+gradient("strap",["12131a","555761 .05","2b2b35 .11","18181f .28","30313b .67","15161e .87","383843 .95","080911"],'x2="1" y2="0"')+
-    gradient("metal",["888690","222430 .15","040507 .35","515463 .68","17181e .83","f4e3da .98","282933"],'x2="1" y2=".35"')+
-    gradient("shade",["0a0914 0 .28","080810 .09 .08","030408 .22 .97","020207 .78 .99","04040a .91 .13","090710 1 .33"])+
-    gradient("glass",["16161d","010206 .91","373741 .95","121218 1"],'cx=".5" cy=".5" r=".5"','radial')
-  const band=`<g transform="rotate(13)">${rect(-165,-538,330,1076,"url(#strap)",43)}
-    <rect x="-158" y="-534" rx="40" width="316" height="1068" fill="url(#weave)"/>
-    ${list(2,i=>`<path d="M${i?143:-143} -501v1002" stroke="#a9a6b3" stroke-dasharray="13 8" stroke-width="3" stroke-opacity=".49"/>`)}
-    ${rect(-166,-538,332,1076,"url(#shade)",42)}
-    ${list(2,i=>`<g transform="rotate(${i*180})"><path d="M-201 -219l12 -122Q-186 -368 -158 -363L-148 -293H148L158 -363Q186 -368 189 -341L201 -219Z" fill="url(#shell)" stroke="#666673" stroke-width="2"/></g>`)}
-    ${list(2,i=>`<g transform="rotate(${i?26:-26})">${rect(292,-59,55,118,"url(#shell)",14)}${rect(327,-43,22,86,"#090a0f",9)}${rect(331,-41,17,82,i?"#363845":"#c55745",8)}${rect(337,-39,10,78,"url(#metal)",4)}</g>`)}</g>`
-  let ring = circle(0,0,335,"url(#shell)")+circle(0,0,329,"url(#metal)")+circle(0,0,323,"#08090d")+
-    list(240,i=>`<path transform="rotate(${1.5*i})" d="M0 -324v10" stroke="#${i%2===0?'31313b':'9c9ca6'}" stroke-width="2.6" opacity="${.45+.31*Math.sin(i*.083)}"/>`)+
-    circle(0,0,316,"url(#shell)")+circle(0,0,312,"url(#glass)")+
-    list(60,i=>`<g transform="rotate(${i*6})"><path d="M0 -309v${i%5?7:9}" stroke="#b8b7bd" opacity=".85" stroke-width="${i%5?1.25:2.2}"/>${i%5?"":i===0?'<path d="M-6 -296H6L0 -285Z" fill="#ffbc92"/>':`<text fill="#cfccd0" font-family="Arial" font-size="14" letter-spacing="1" text-anchor="middle" y="-284">${String(i).padStart(2,"0")}</text>`}</g>`)+
-    circle(0,0,279,'url(#metal)')+circle(0,0,277,'#020206')+circle(0,0,270,'#17171d')
-  return svg(760,1160,`<defs>${defs}<pattern id="weave" patternUnits="userSpaceOnUse" width="8" height="10"><path d="M-2 3L2 7M2 -3L10 5M6 11l4 4" stroke="#000" stroke-width="3" opacity=".55"/><path d="M2 4L6 0M-2 10L2 6M6 10L10 6" stroke="#aca8af" stroke-width="2" opacity=".22"/></pattern></defs><g transform="translate(380 580)">${band}${ring}</g>`)
-}
-sharp(hardware(),{density:144}).webp({quality:94}).toFile(dir+'case.webp')
