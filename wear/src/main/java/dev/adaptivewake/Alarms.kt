@@ -10,6 +10,10 @@ import android.os.Build
 
 /** Scheduling and cancellation run on the main thread. Only the one-shot plan needs Direct Boot. */
 object Alarms {
+    // Transient status for the watch face. A process restart always starts disconnected.
+    var phoneSeenAt = 0L
+        private set
+
     private fun prefs(c: Context) = c.createDeviceProtectedStorageContext()
         .getSharedPreferences("wake-plan", Context.MODE_PRIVATE)
 
@@ -46,7 +50,8 @@ object Alarms {
 
     fun arm(c: Context, plan: WakePlan): Boolean {
         if (current(c) != null || !allowed(c) || plan.latestMs <= System.currentTimeMillis()) return false
-        val saved = prefs(c).edit().putString("id", plan.id).putString("mode", plan.mode.name)
+        phoneSeenAt = 0
+        val saved = prefs(c).edit().clear().putString("id", plan.id).putString("mode", plan.mode.name)
             .putLong("latest", plan.latestMs).putInt("window", plan.windowMinutes).commit()
         if (saved && schedule(c, plan, Trigger.FIXED)) return true
         prefs(c).edit().clear().commit()
@@ -56,8 +61,22 @@ object Alarms {
     fun early(c: Context, plan: WakePlan, reason: Trigger): Boolean {
         if (current(c)?.id != plan.id || reason == Trigger.FIXED ||
             System.currentTimeMillis() >= plan.latestMs) return false
+        if ((plan.mode == WakeMode.LIGHT) != (reason == Trigger.LIGHT)) return false
         // An independent exact event lets Android wake the ringing service from the background.
         return schedule(c, plan, reason)
+    }
+
+    fun stageUsed(c: Context) = prefs(c).getBoolean("stageUsed", false)
+
+    fun phoneActive() { phoneSeenAt = android.os.SystemClock.elapsedRealtime() }
+
+    fun lightSleep(c: Context, plan: WakePlan): Boolean {
+        if (current(c) != plan || plan.mode != WakeMode.LIGHT || stageUsed(c)) return false
+        // A lost reply or a timed-out ring must never trigger another early alarm.
+        if (!prefs(c).edit().putBoolean("stageUsed", true).commit()) return false
+        if (early(c, plan, Trigger.LIGHT)) return true
+        prefs(c).edit().remove("stageUsed").commit()
+        return false
     }
 
     fun clear(c: Context, id: String) {

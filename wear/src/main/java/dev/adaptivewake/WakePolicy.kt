@@ -4,9 +4,10 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class WakeMode(val label: String) { DEADLINE("Deadline"), RECOVERY("Recovery") }
+enum class WakeMode(val label: String) { DEADLINE("Deadline"), RECOVERY("Recovery"), LIGHT("Light sleep") }
 enum class Trigger(val label: String) {
-    MOVEMENT("Waking movement"), RECOVERED("9h estimated sleep"), FIXED("Latest wake time")
+    MOVEMENT("Waking movement"), RECOVERED("9h estimated sleep"), FIXED("Latest wake time"),
+    LIGHT("Likely light sleep")
 }
 
 /** A single night. The fixed instant is resolved once when the user arms the alarm. */
@@ -20,6 +21,7 @@ data class WakePlan(
         if (nowMs >= latestMs) return Trigger.FIXED
         if (estimate == null) return null
         when (mode) {
+            WakeMode.LIGHT -> return null // Only the paired phone can request this early alarm.
             WakeMode.DEADLINE -> if (latestMs - nowMs > windowMinutes * 60_000L) return null
             WakeMode.RECOVERY -> {
                 if (estimate.sleepMs >= 9 * HOUR_MS) return Trigger.RECOVERED
@@ -36,7 +38,11 @@ data class WakePlan(
 
     fun accepts(token: String?, nowMs: Long, trigger: Trigger): Boolean =
         id == token && nowMs <= latestMs + RING_MS &&
-            (trigger != Trigger.FIXED || nowMs >= latestMs)
+            when (trigger) {
+                Trigger.FIXED -> nowMs >= latestMs
+                Trigger.LIGHT -> mode == WakeMode.LIGHT && nowMs in latestMs - windowMinutes * 60_000L until latestMs
+                else -> mode != WakeMode.LIGHT
+            }
 
     // Never silently drop the backup when an early alarm times out unacknowledged.
     fun keepAfterTimeout(nowMs: Long): Boolean = nowMs < latestMs

@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="AdaptiveWake Stages" tools:replace="android:label">
+        <service android:name=".StageListener" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/adaptivewake/stages/v1" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

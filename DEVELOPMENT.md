@@ -64,7 +64,22 @@ The app requests no internet access and disables app backup. Files stay under th
 
 **Host tests** — Run `./tools/offline-build.sh --test` for Kotlin checks, Python report tests and a simulated nine-hour CSV with an initial active period, one wake event, a 90-second outage and two reference markers. The tests verify the expected 8h 44m 30s estimate and the deliberate quiet-awake mismatch. Run `python3 -m unittest discover -s tests` for just the Python tests. Simulated readings cannot establish hardware compatibility, overnight reliability or power consumption.
 
-The alarm tests exercise window boundaries, interrupted sleep, stale deliveries, overnight time selection, clock changes, live motion and the recovery cap. Next, verify fixed and early delivery on real hardware before relying on the alarm. The phone companion remains pending.
+The alarm tests exercise window boundaries, interrupted sleep, stale deliveries, overnight time selection, clock changes, live motion and the recovery cap. Verify fixed and early delivery on real hardware before relying on the alarm.
+
+## Experimental light sleep alarm
+
+This opt-in build pairs a phone and watch. The published 0.4.0 watch APK continues to work on its own. The paired build uses a separate application ID so the two versions can coexist. Check both apps for active alarms before testing.
+
+1. Obtain [Android SDK sandbox access](https://sleepcycle.com/partnerships/sdk-sandbox-request) for `dev.adaptivewake.stage` with `realTimeSleepStaging` enabled. Follow the [vendor licence](https://sdk.sleepcycle.com/en/license/). Keep keys off GitHub and out of builds. Distribution requires separate authorization.
+2. With the Android SDK, JDK 17 and internet access, run `./gradlew -PstageAlarm=true :wear:assembleStages :phone:assembleDebug`. Install `wear/build/outputs/apk/stages/wear-stages.apk` on the watch and `phone/build/outputs/apk/debug/phone-debug.apk` on its paired phone. Use the same debug signing key for both. The standalone Mac installer does not install these builds.
+3. Choose **Light sleep** in **AdaptiveWake Stages** on the watch. Pick a latest time within 12 hours and set a 15, 30, 45 or 60 minute window. Set the alarm first. It schedules the fixed alarm locally and skips wrist recording.
+4. Enter the authorized key on the phone for this session. Tap **Start microphone analysis** and allow the permissions. Check for a listening status. Keep the phone plugged in near the bed. Stop the microphone from the phone app or its notification. Cancelling the watch alarm also stops analysis on the next link check, normally within about a minute.
+
+The phone uses [live predictions](https://sdk.sleepcycle.com/en/android/) with audio enabled and accelerometer input disabled. The app requests no audio clips, disables optional SDK analytics and error reporting, and clears SDK state when the session ends. Authorization uses the network. The paired apps exchange alarm identifiers, timing and control messages through the Wear OS Data Layer. No recordings or stage history are sent to the watch.
+
+The initial experimental rule requires two consecutive light sleep estimates with probability at least 65% each. Both must end inside the window, 25–35 seconds apart, and the latest estimate must be at most 45 seconds old. Missing audio, other stages and low confidence interrupt the pair. The watch rechecks the alarm ID, times and window. Only one early ring can be scheduled per night. If the phone cannot confirm the link or the key is unavailable, the watch keeps its fixed alarm. Stopping the phone does not cancel that alarm.
+
+Run `./tools/offline-build.sh --test` for simulated cases. On real devices, first try a fixed deadline two minutes ahead with the phone off, then test cancellation, denied permissions, disconnection, screen-off tracking and overnight battery use. Keep an independent backup. No live stage accuracy or alarm reliability has been verified.
 
 ## Artwork and packaging
 

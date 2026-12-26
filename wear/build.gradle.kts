@@ -17,6 +17,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        create("stages") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".stage"
+            versionNameSuffix = "-stages"
+        }
+    }
+    sourceSets.getByName("stages").java.srcDir("../shared")
+}
+
+dependencies {
+    "stagesImplementation"("com.google.android.gms:play-services-wearable:18.2.0")
 }
 
 kotlin { jvmToolchain(17) }

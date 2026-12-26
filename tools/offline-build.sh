@@ -21,7 +21,8 @@ if [[ ${1:-} == --replay ]]; then
     compile -cp "$stdlib" "$core/SleepEstimator.kt" tools/Replay.kt -d "$out/replay.jar"
     exec java -cp "$out/replay.jar:$stdlib" ReplayKt "${2:?Pass a session CSV path}"
 fi
-compile -cp "$stdlib" "$core/WakePolicy.kt" "$core/SessionLog.kt" "$core/SleepEstimator.kt" tools/Replay.kt tests/*.kt -d "$out/tests.jar"
+compile -cp "$stdlib" "$core/WakePolicy.kt" "$core/SessionLog.kt" "$core/SleepEstimator.kt" shared/*.kt tools/Replay.kt tests/*.kt -d "$out/tests.jar"
+java -cp "$out/tests.jar:$stdlib" StageTestKt
 java -cp "$out/tests.jar:$stdlib" WakeTestKt
 java -cp "$out/tests.jar:$stdlib" SleepTestKt
 java -cp "$out/tests.jar:$stdlib" SessionTestKt "$out/simulated.csv"

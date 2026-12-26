@@ -146,9 +146,15 @@ class MainActivity : Activity() {
         place(action, .555f, .208f, .772f)
     }
 
+    private fun nextMode() = when (mode) {
+        WakeMode.DEADLINE -> WakeMode.RECOVERY
+        WakeMode.RECOVERY -> if (resources.getBoolean(R.bool.stage_alarm)) WakeMode.LIGHT else WakeMode.DEADLINE
+        WakeMode.LIGHT -> WakeMode.DEADLINE
+    }
+
     private fun switchMode() {
         if (displayed != null || requesting || RecorderService.status.phase != Phase.IDLE) return
-        mode = if (mode == WakeMode.DEADLINE) WakeMode.RECOVERY else WakeMode.DEADLINE
+        mode = nextMode()
         settings.edit().putString("mode", mode.name).apply()
         loadTime()
         notice = ""
@@ -162,7 +168,8 @@ class MainActivity : Activity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
-        mode = WakeMode.valueOf(settings.getString("mode", "DEADLINE")!!)
+        val initialMode = if (resources.getBoolean(R.bool.stage_alarm)) WakeMode.LIGHT else WakeMode.DEADLINE
+        mode = WakeMode.valueOf(settings.getString("mode", initialMode.name)!!)
         windowMinutes = settings.getInt("window", 30)
         loadTime()
         scroll = ScrollView(this).apply {
@@ -203,7 +210,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadTime() {
-        val default = if (mode == WakeMode.DEADLINE) LocalTime.of(7, 0) else LocalTime.now().plusHours(10)
+        val default = if (mode == WakeMode.RECOVERY) LocalTime.now().plusHours(10) else LocalTime.of(7, 0)
         selected = LocalTime.ofSecondOfDay(settings.getInt(mode.name, default.toSecondOfDay()).toLong())
             .withSecond(0)
     }
@@ -257,7 +264,8 @@ class MainActivity : Activity() {
         notice = ""
         pending = plan
         requesting = true
-        val needed = mutableListOf(pulsePermission)
+        val needed = mutableListOf<String>()
+        if (plan?.mode != WakeMode.LIGHT) needed.add(pulsePermission)
         if (Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
         needed.removeAll { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         if (needed.isEmpty()) startSession() else requestPermissions(needed.toTypedArray(), 1)
@@ -283,6 +291,11 @@ class MainActivity : Activity() {
             scheduled = Alarms.arm(this, plan)
             if (!scheduled) {
                 notice = "Not set · Check time and access"
+                return
+            }
+            if (plan.mode == WakeMode.LIGHT) {
+                scroll.scrollTo(0, 0)
+                render()
                 return
             }
         }
@@ -341,7 +354,10 @@ class MainActivity : Activity() {
         val day = if (target.toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
             "Today" else "Tomorrow"
         val latest = target.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
-        val range = if (selectedMode == WakeMode.DEADLINE) "$length min" else "8–9h of sleep"
+        val stages = selectedMode == WakeMode.LIGHT && (setup || plan != null)
+        val connected = stages && plan != null && Alarms.phoneSeenAt > 0 &&
+            elapsed - Alarms.phoneSeenAt in 0L..90_000L
+        val range = if (selectedMode == WakeMode.RECOVERY) "8–9h of sleep" else "$length min"
         val ready = !requesting && elapsed >= busyUntil
         val night = !ringing && selectedMode == WakeMode.RECOVERY
         val accent = if (night) lavender else dawn
@@ -358,10 +374,10 @@ class MainActivity : Activity() {
         headline.contentDescription = if (setup) "Edit latest time, $latest" else null
         edit.visibility = if (setup) View.VISIBLE else View.GONE
         changeMode.visibility = edit.visibility
-        test.visibility = edit.visibility
+        test.visibility = if (stages) View.GONE else edit.visibility
         test.isEnabled = ready
-        changeWindow.visibility = if (setup && mode == WakeMode.DEADLINE) View.VISIBLE else View.GONE
-        changeMode.text = if (mode == WakeMode.DEADLINE) "Use Recovery" else "Use Deadline"
+        changeWindow.visibility = if (setup && mode != WakeMode.RECOVERY) View.VISIBLE else View.GONE
+        changeMode.text = "Use ${nextMode().label}"
         changeWindow.text = "Window · $windowMinutes min"
         mark.visibility = if (live && !ringing) View.VISIBLE else View.GONE
         mark.text = if (state.marked == 0) "I’m awake" else "I’m awake · ${state.marked}"
@@ -370,10 +386,14 @@ class MainActivity : Activity() {
         subtitle.setTextColor(if (ringing || live) mint else dim)
         title.text = selectedMode.label
         headline.text = latest
-        explanation.text = if (selectedMode == WakeMode.DEADLINE)
-            "Wake on movement in the last $length min.\nLatest $latest."
-        else "Wake after 8–9h of estimated sleep.\nLatest $latest always wins."
-        if (preview - now > SleepEstimator.LIMIT_MS)
+        explanation.text = when (selectedMode) {
+            WakeMode.DEADLINE -> "Wake on movement in the last $length min.\nLatest $latest."
+            WakeMode.RECOVERY -> "Wake after 8–9h of estimated sleep.\nLatest $latest always wins."
+            WakeMode.LIGHT -> "Wake in estimated light sleep in the last $length min.\nFixed alarm at $latest."
+        }
+        if (stages && preview - now > SleepEstimator.LIMIT_MS)
+            explanation.append("\nStart the phone within 12h of the alarm.")
+        else if (preview - now > SleepEstimator.LIMIT_MS)
             explanation.append("\nTracking ends after 12h. The fixed alarm stays set.")
         else if (selectedMode == WakeMode.RECOVERY && preview - now < 9 * WakePlan.HOUR_MS)
             explanation.append("\nThere are fewer than 9h until the alarm.")
@@ -389,6 +409,9 @@ class MainActivity : Activity() {
                 title.text = if (scheduled) "${plan.mode.label} · Set" else "Alarm unavailable"
                 subtitle.text = when {
                     !scheduled -> "Cancel and set again"
+                    stages && Alarms.stageUsed(this) -> "Fixed alarm only"
+                    connected -> "Phone linked · $range"
+                    stages -> "Start on phone"
                     idle && ready -> "Fixed alarm only"
                     else -> "$day · $range"
                 }
@@ -411,7 +434,13 @@ class MainActivity : Activity() {
                 explanation.text = "Recording only"
             }
         }
-        details.text = if (live) {
+        details.text = if (stages) {
+            when {
+                plan != null && Alarms.stageUsed(this) -> "Early alarm finished\nFixed alarm still set"
+                connected -> "Phone analysis active\nNo wrist tracking"
+                else -> "Set this alarm, then start analysis on your phone. Without the phone only the fixed alarm rings."
+            }
+        } else if (live) {
             val pulse = when {
                 !state.heartEnabled -> "Motion only"
                 state.pulse == null || SystemClock.elapsedRealtimeNanos() - state.pulseNs > 90_000_000_000L ->
@@ -420,6 +449,8 @@ class MainActivity : Activity() {
             }
             "${state.estimate}\n$pulse\nMotion  ${state.motion}\nValid pulse  ${state.heart}"
         } else state.message.ifEmpty { RecorderService.lastResult(this) }.ifEmpty { "No recordings yet" }
-        info.text = "Experimental motion estimates. Stillness can look like sleep.\n\nUse a separate backup alarm while testing."
+        info.text = (if (stages) "Experimental sleep stages. Requires an authorized phone setup."
+            else "Experimental motion estimates. Stillness can look like sleep.") +
+            "\n\nUse a separate backup alarm while testing."
     }
 }
