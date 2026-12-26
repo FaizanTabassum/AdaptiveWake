@@ -1,0 +1,258 @@
+package dev.adaptivewake
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.*
+import android.os.*
+import java.io.File
+import java.io.IOException
+
+val pulsePermission: String
+    get() = if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE"
+            else android.Manifest.permission.BODY_SENSORS
+
+enum class Phase { IDLE, STARTING, RECORDING, STOPPING }
+
+data class Status(
+    val phase: Phase = Phase.IDLE,
+    val startNs: Long = 0,
+    val motion: Long = 0,
+    val heart: Long = 0,
+    val pulse: Int? = null,
+    val pulseNs: Long = 0,
+    val heartEnabled: Boolean = false,
+    val estimate: String = "",
+    val marked: Int = 0,
+    val message: String = ""
+)
+
+class RecorderService : Service(), SensorEventListener2 {
+    companion object {
+        private const val CHANNEL = "recordings"
+        const val PLAN_ID = "plan_id"
+        private var instance: RecorderService? = null
+        fun end(reason: String) {
+            instance?.let { service -> service.worker.post { service.requestStop(reason) } }
+        }
+        const val STOP = "dev.adaptivewake.STOP"
+        const val MARK = "dev.adaptivewake.MARK"
+        private const val LIMIT_NS = SleepEstimator.LIMIT_MS * 1_000_000L
+        @Volatile var status = Status()
+            private set
+
+        fun lastResult(context: Context): String = context.getSharedPreferences("recorder", MODE_PRIVATE)
+            .getString("last", "").orEmpty()
+    }
+
+    private val thread = HandlerThread("watch-sensors")
+    private lateinit var worker: Handler
+    private lateinit var sensors: SensorManager
+    private val main = Handler(Looper.getMainLooper())
+    private var started = false
+    private var plan: WakePlan? = null
+    private var earlyQueued = false
+
+    // Only the worker thread accesses the active file, registrations and flush state.
+    private var log: SessionLog? = null
+    private var startNs = 0L
+    private var lastUpdate = 0L
+    private var stopReason: String? = null
+    private val registered = mutableSetOf<Sensor>()
+    private val pendingFlush = mutableSetOf<Sensor>()
+
+    override fun onCreate() {
+        super.onCreate()
+        sensors = getSystemService(SensorManager::class.java)
+        thread.start()
+        worker = Handler(thread.looper)
+        instance = this
+    }
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP) {
+            if (started) worker.post { requestStop("Stopped") } else stopSelf(startId)
+        } else if (intent?.action == MARK) {
+            val now = SystemClock.elapsedRealtimeNanos()
+            if (started) worker.post {
+                if (status.phase != Phase.RECORDING) return@post
+                try {
+                    log?.markAwake(now)
+                    status = status.copy(marked = status.marked + 1)
+                } catch (_: IOException) {
+                    finish("Storage error")
+                }
+            } else stopSelf(startId)
+        } else if (!started) {
+            try {
+                plan = Alarms.current(this)?.takeIf { it.id == intent?.getStringExtra(PLAN_ID) }
+                startForeground(1, notification())
+                started = true
+                status = Status(Phase.STARTING)
+                worker.post { begin() }
+            } catch (_: RuntimeException) {
+                status = Status(message = "Cannot start. Check permissions.")
+                stopSelf(startId)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Sensor recordings", NotificationManager.IMPORTANCE_LOW)
+        )
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, Intent(this, RecorderService::class.java).setAction(STOP),
+            PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setContentTitle("AdaptiveWake")
+            .setContentText(plan?.let { "${it.mode.label} · by ${clockTime(it.latestMs).take(5)}" }
+                ?: "Sleep test · No alarm")
+            .setOngoing(true).setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, if (plan == null) "Stop test" else "Keep fixed alarm only", stop).build())
+            .build()
+    }
+
+    private fun battery(): Int? = getSystemService(BatteryManager::class.java)
+        .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 }
+
+    private fun begin() {
+        try {
+            val dir = File(filesDir, "sessions")
+            dir.mkdirs()
+            val epoch = System.currentTimeMillis()
+            startNs = SystemClock.elapsedRealtimeNanos()
+            val file = File.createTempFile("night-$epoch-", ".csv", dir)
+            val writer = file.bufferedWriter()
+            try {
+                log = SessionLog(writer, startNs, epoch, battery())
+            } catch (e: Exception) {
+                writer.close()
+                throw e
+            }
+            plan?.let { log?.sensor("Alarm ${it.mode.name} latest_ms=${it.latestMs} window_min=${it.windowMinutes}") }
+            remember("Previous session interrupted")
+            if (!listen(Sensor.TYPE_ACCELEROMETER, "Motion", 200_000)) {
+                finish("Motion unavailable")
+                return
+            }
+            val allowed = checkSelfPermission(pulsePermission) == PackageManager.PERMISSION_GRANTED
+            val pulse = allowed && listen(Sensor.TYPE_HEART_RATE, "Heart", 1_000_000)
+            if (!allowed) log?.sensor("Heart permission off")
+            status = Status(phase = Phase.RECORDING, startNs = startNs, heartEnabled = pulse)
+            worker.postDelayed({ requestStop("12 hour limit") }, LIMIT_NS / 1_000_000)
+        } catch (_: IOException) {
+            finish("Storage error")
+        } catch (_: RuntimeException) {
+            finish("Sensor setup failed")
+        }
+    }
+
+    private fun listen(type: Int, label: String, periodUs: Int): Boolean {
+        // Prefer a wake-up FIFO, then try the default implementation.
+        val options = listOfNotNull(sensors.getDefaultSensor(type, true), sensors.getDefaultSensor(type))
+            .distinct().sortedByDescending { it.isWakeUpSensor && it.fifoMaxEventCount > 0 }
+        for (sensor in options) {
+            val ok = try {
+                sensors.registerListener(this, sensor, periodUs, 30_000_000, worker)
+            } catch (_: SecurityException) { false }
+            if (ok) {
+                registered.add(sensor)
+                log?.sensor("$label ${sensor.name} wake=${sensor.isWakeUpSensor} fifo=${sensor.fifoMaxEventCount}")
+                return true
+            }
+        }
+        log?.sensor("$label unavailable")
+        return false
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val active = log ?: return
+        val now = SystemClock.elapsedRealtimeNanos()
+        try {
+            val v = event.values
+            when (event.sensor.type) {
+                Sensor.TYPE_ACCELEROMETER -> active.motion(event.timestamp, v[0], v[1], v[2], event.accuracy)
+                Sensor.TYPE_HEART_RATE -> active.pulse(event.timestamp, v[0], event.accuracy)
+            }
+            active.checkpoint(now, ::battery)
+            if (now - lastUpdate >= 500_000_000L) {
+                status = status.copy(motion = active.motionCount, heart = active.validPulseCount,
+                    pulse = active.lastPulse, pulseNs = active.pulseTimeNs, estimate = active.live(now))
+                val armed = plan
+                if (armed != null && !earlyQueued && stopReason == null) {
+                    val reason = armed.decide(System.currentTimeMillis(), active.liveEstimate,
+                        active.freshMovement(now))
+                    if (reason != null && reason != Trigger.FIXED) {
+                        earlyQueued = true
+                        main.post {
+                            if (instance === this && status.phase == Phase.RECORDING) {
+                                Alarms.early(this, armed, reason)
+                            }
+                        }
+                    }
+                }
+                lastUpdate = now
+            }
+            if (now - startNs >= LIMIT_NS) requestStop("12 hour limit")
+        } catch (_: IOException) {
+            finish("Storage error")
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+
+    private fun requestStop(reason: String) {
+        if (log == null || stopReason != null) return
+        status = status.copy(phase = Phase.STOPPING)
+        stopReason = reason
+        pendingFlush.addAll(registered)
+        val flushing = try { sensors.flush(this) } catch (_: RuntimeException) { false }
+        if (!flushing) finish("$reason (no flush)")
+        else worker.postDelayed({ if (log != null) finish("$reason (flush timeout)") }, 3000)
+    }
+
+    override fun onFlushCompleted(sensor: Sensor) {
+        val reason = stopReason ?: return
+        if (pendingFlush.remove(sensor) && pendingFlush.isEmpty()) finish(reason)
+    }
+
+    private fun remember(message: String) {
+        getSharedPreferences("recorder", MODE_PRIVATE).edit().putString("last", message).apply()
+    }
+
+    private fun finish(reason: String) {
+        sensors.unregisterListener(this)
+        val active = log
+        log = null
+        var message = reason
+        if (active != null) {
+            try {
+                message = active.use { it.finish(SystemClock.elapsedRealtimeNanos(), battery(), reason) }
+            } catch (_: IOException) {
+                message = "Storage error. Log incomplete."
+            }
+        }
+        remember(message)
+        main.post {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            status = Status(message = message)
+        }
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        worker.post {
+            if (log != null) finish("Interrupted")
+            thread.quitSafely()
+        }
+        super.onDestroy()
+    }
+}

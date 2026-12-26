@@ -1,0 +1,117 @@
+package dev.adaptivewake
+
+import java.io.Closeable
+import java.io.Writer
+
+/** Times are anchored once so a clock correction or delayed batch cannot shift individual samples. */
+class SessionLog(
+    private val out: Writer,
+    private val originNs: Long,
+    private val unixStartMs: Long,
+    private val batteryStart: Int?
+) : Closeable {
+    var motionCount = 0L
+        private set
+    var validPulseCount = 0L
+        private set
+    var lastPulse: Int? = null
+        private set
+    var pulseTimeNs = 0L
+        private set
+    private val estimator = SleepEstimator()
+    private var lastWindow = -1L
+    var liveEstimate: SleepEstimate? = null
+        private set
+    private var liveSummary = ""
+    private var lastCheckpoint = originNs
+    private var lastMotion = originNs
+    private var longestMotionGap = 0L
+
+    init {
+        out.write("event,elapsed_ms,unix_ms,x,y,z,bpm,accuracy,battery_pct,detail\n")
+        marker("start", originNs, batteryStart)
+        out.flush()
+    }
+
+    private fun prefix(event: String, ns: Long): String {
+        val elapsed = (ns - originNs) / 1_000_000
+        return "$event,$elapsed,${unixStartMs + elapsed}"
+    }
+
+    private fun marker(event: String, ns: Long, battery: Int?, detail: String = "") {
+        val safeDetail = detail.replace(Regex("[,\\r\\n]"), " ")
+        out.write("${prefix(event, ns)},,,,,,${battery ?: ""},$safeDetail\n")
+    }
+
+    fun sensor(description: String) = marker("sensor", originNs, null, description)
+
+    fun motion(ns: Long, x: Float, y: Float, z: Float, accuracy: Int) {
+        if (ns < originNs) return
+        out.write("${prefix("motion", ns)},$x,$y,$z,,$accuracy,,\n")
+        estimator.motion((ns - originNs) / 1_000_000, x, y, z)
+        motionCount++
+        longestMotionGap = maxOf(longestMotionGap, ns - lastMotion)
+        lastMotion = ns
+    }
+
+    fun pulse(ns: Long, bpm: Float, accuracy: Int) {
+        if (ns < originNs) return
+        // Keep unreliable/off-wrist events in the log but never display them as a reading.
+        out.write("${prefix("heart", ns)},,,,$bpm,$accuracy,,\n")
+        estimator.pulse((ns - originNs) / 1_000_000, bpm, accuracy)
+        lastPulse = if (accuracy > 0 && bpm.isFinite() && bpm >= 1) bpm.toInt() else null
+        pulseTimeNs = ns
+        if (lastPulse != null) validPulseCount++
+    }
+
+    fun markAwake(nowNs: Long) {
+        // Independent reference label. Never feed it into the estimator.
+        marker("awake", nowNs, null, "User marked awake")
+        out.flush()
+    }
+
+    fun live(nowNs: Long): String {
+        // Leave one extra window for batched samples. Stop uses all complete windows.
+        val elapsed = ((nowNs - originNs) / 1_000_000 - WINDOW_MS).coerceAtLeast(0)
+        val complete = elapsed / WINDOW_MS
+        if (complete != lastWindow) {
+            lastWindow = complete
+            val estimate = estimator.estimate(elapsed)
+            liveEstimate = estimate
+            val state = estimate.windows.lastOrNull()?.label ?: "Collecting data"
+            liveSummary = "$state\nEst. sleep  ${span(estimate.sleepMs)}"
+        }
+        return liveSummary
+    }
+
+    fun freshMovement(nowNs: Long): Boolean = motionCount > 0 &&
+        nowNs - lastMotion in 0..45_000_000_000L && !estimator.contactLost
+
+    fun checkpoint(nowNs: Long, battery: () -> Int?) {
+        if (nowNs - lastCheckpoint < 60_000_000_000L) return
+        marker("battery", nowNs, battery())
+        out.flush()
+        lastCheckpoint = nowNs
+    }
+
+    fun finish(nowNs: Long, battery: Int?, reason: String): String {
+        marker("stop", nowNs, battery, reason)
+        out.flush()
+        val gap = maxOf(longestMotionGap, nowNs - lastMotion) / 1_000_000L
+        val duration = (nowNs - originNs) / 1_000_000_000L
+        return buildString {
+            appendLine(reason)
+            appendLine("${duration / 60} min ${duration % 60} sec")
+            val result = estimator.estimate((nowNs - originNs) / 1_000_000)
+            appendLine(result.summary(unixStartMs))
+            if (validPulseCount == 0L) appendLine("Motion only")
+            appendLine()
+            appendLine("Motion  $motionCount")
+            append("Valid pulse  $validPulseCount")
+            if (motionCount > 0) append("\nMax motion gap  ${gap / 1000}.${gap / 100 % 10} s")
+            if (batteryStart != null && battery != null) append("\nBattery  $batteryStart% → $battery%")
+        }
+    }
+
+    override fun close() = out.close()
+}

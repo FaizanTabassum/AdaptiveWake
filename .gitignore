@@ -8,3 +8,9 @@ local.properties
 .env
 *.iml
 sensor-data/
+.kotlin/
+*.apk
+__pycache__/
+.signing/
+*.p12
+*.idsig

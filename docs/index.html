@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdaptiveWake — A motion-aware alarm for Wear OS</title>
+<meta name="description" content="Choose a wake window or aim for 8–9 hours of estimated sleep. Try AdaptiveWake on a virtual Galaxy Watch and install the early Wear OS preview.">
+<meta name="theme-color" content="#080910">
+<meta property="og:title" content="AdaptiveWake · Wake up on your time.">
+<meta property="og:description" content="A standalone Wear OS alarm with a little room to move. Try Deadline and Recovery on the interactive watch.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://faizantabassum.github.io/AdaptiveWake/assets/cover.jpg">
+<meta property="og:url" content="https://faizantabassum.github.io/AdaptiveWake/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.07.67-3.72-1.3-3.72-1.3-.5-1.28-1.22-1.62-1.22-1.62-1-.69.08-.67.08-.67 1.1.08 1.69 1.13 1.69 1.13.98 1.68 2.58 1.19 3.21.91.1-.71.38-1.19.7-1.46-2.44-.28-5.01-1.23-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.12a10.8 10.8 0 0 1 5.51 0c2.1-1.42 3.02-1.12 3.02-1.12.6 1.51.22 2.63.11 2.91.7.77 1.13 1.75 1.13 2.95 0 4.22-2.58 5.16-5.03 5.43.4.34.75 1.01.75 2.04v3.03c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><path d="M2 14h20M5 14a7 7 0 0 1 14 0M5 18h14M9 22h6M12 1v2M2 5l1 1M22 5l-1 1"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M10 2a10 10 0 1 0 12 12A9 9 0 0 1 10 2Z"/><path d="M18 2v6m-3-3h6"/></symbol>
+</svg>
+<div class="sky">
+<header class="wrap">
+<a class="brand" href="#top"><img src="assets/mark.svg" width="36" height="36" alt="">AdaptiveWake</a>
+<nav aria-label="Sections"><a href="#modes">How it works</a><a href="#install">Setup</a><a href="#faq">FAQ</a></nav>
+<a href="https://github.com/FaizanTabassum/AdaptiveWake" class="github"><svg><use href="#git"/></svg> GitHub <svg><use href="#arrow"/></svg></a>
+</header>
+<section class="hero wrap" aria-labelledby="hero-title">
+<div class="intro">
+<div class="kicker"><i></i> Wear OS &nbsp; / &nbsp; Early preview</div>
+<h1 id="hero-title">Wake up<br><em>on your time.</em></h1>
+<p>Give your alarm a little room to move. AdaptiveWake looks for signs you’re stirring and keeps a fixed alarm for the latest time you choose.</p>
+<div class="actions"><a href="#install" class="cta"><svg><use href="#down"/></svg>Get the watch app</a><button class="try" id="try"><svg><use href="#play"/></svg>Try the demo</button></div>
+<small>Runs on your watch &nbsp;·&nbsp; No phone app or account</small>
+</div>
+<div class="stage" id="demo" aria-label="Interactive watch simulation">
+<div class="product">
+<img src="assets/case.webp" alt="" class="case" width="1520" height="2320" fetchpriority="high">
+<div class="face">
+<button id="mode" aria-label="Switch alarm mode">Deadline</button>
+<button id="clock" aria-label="Change latest time">07:00</button>
+<span id="caption">Tomorrow · 30 min</span>
+<button id="action">Set alarm</button>
+</div>
+</div>
+<div class="tabs" role="group" aria-label="Demo mode">
+<button data-mode="deadline" aria-pressed="true"><svg><use href="#sun"/></svg>Deadline</button>
+<button data-mode="recovery" aria-pressed="false"><svg><use href="#moon"/></svg>Recovery</button>
+</div>
+<div class="hint" id="hint" role="status">Interactive demo · Tap the time to edit</div>
+<noscript>The watch simulation needs JavaScript.</noscript>
+</div>
+</section>
+</div>
+<main>
+<section class="wrap section modes" id="modes">
+<div><div class="kicker">Two ways to wake</div><h2>How fixed is<br><em>your morning?</em></h2>
+<div class="choice"><button data-mode="deadline" aria-pressed="true"><svg><use href="#sun"/></svg>Deadline</button>
+<p>Set the latest time you can get up. Pick a 15, 30, 45 or 60 minute window for an earlier ring if you start moving after estimated sleep.</p></div>
+<div class="choice"><button data-mode="recovery" aria-pressed="false"><svg><use href="#moon"/></svg>Recovery</button>
+<p>Count estimated sleep, excluding detected awakenings. Look for movement after eight hours and ring at nine hours of estimated sleep or your latest time, whichever comes first.</p></div>
+</div>
+<div class="sim">
+<div class="row"><strong id="sampleTitle">Deadline</strong><span>Example night</span></div>
+<div class="settings"><label>Wake by <input id="latest" type="time" value="07:00" required></label>
+<label id="windowLabel">Window <select id="window"><option value="15">15 min</option><option selected value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
+<span id="goal" hidden>Sleep goal <b>8–9 h</b></span></div>
+<div class="timeline" aria-hidden="true"><div class="bars" id="bars"></div><div id="range"></div><div id="marker"></div></div>
+<div class="row times"><span id="first"></span><span id="last"></span></div>
+<div class="outcome" aria-live="polite"><span id="sampleTime"></span><div><strong id="reason"></strong><p id="sampleDetails"></p></div></div>
+<label class="check"><input id="still" type="checkbox"> Simulate a quiet morning</label>
+<button class="link" id="preview">Play on the watch <svg><use href="#play"/></svg></button>
+</div>
+</section>
+<section id="install" class="section wrap install">
+<div>
+<div class="kicker">Wear OS 3+ &nbsp; / &nbsp; v0.4.0</div>
+<h2>Take it for<br><em>a test run.</em></h2>
+<p>Built for the Galaxy Watch6 Classic. This is an experimental preview. Keep a separate alarm until you’ve checked delivery and battery use on your watch.</p>
+<a class="cta download" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.4.0/AdaptiveWake-watch.apk"><svg><use href="#down"/></svg>Download watch APK</a>
+<a class="link" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/tag/v0.4.0">Release notes &amp; checksum <svg><use href="#arrow"/></svg></a>
+</div>
+<ol>
+<li><h3>Pair your watch with a computer</h3><p>Put them on the same Wi-Fi. Enable wireless debugging on the watch and follow <a href="https://developer.android.com/training/wearables/get-started/debug-wifi">Google’s pairing guide</a> with Android Platform Tools.</p></li>
+<li><h3>Install the APK</h3><p>In the download folder, with only your watch connected to ADB, run the command below. Turn wireless debugging off afterwards.</p>
+<code>adb install -r AdaptiveWake-watch.apk</code></li>
+<li><h3>Start with a two-minute test</h3><p>Allow notifications and exact alarms. Tap the time, set Deadline two minutes ahead and leave the screen off. Check the sound, vibration and Dismiss button.</p></li>
+</ol>
+</section>
+<section id="faq" class="section wrap faq">
+<div><div class="kicker">Before bed</div><h2>Good to know.</h2></div>
+<div>
+<details open><summary>What if I don’t move?</summary><p>The fixed alarm is scheduled before tracking starts. It stays set if recording stops. Dismissing an early ring cancels that night’s backup. If the early ring times out, the backup stays armed.</p></details>
+<details><summary>Does it measure sleep stages?</summary><p>No. It uses wrist motion to estimate sleep. Quiet reading can look like sleep and turning in bed can look like waking. Optional heart rate can help flag lost skin contact.</p></details>
+<details><summary>Where does my data go?</summary><p>The app has no internet permission. It stores sensor records on your watch. Clear the app’s storage or uninstall to remove them. The web demo uses invented readings.</p></details>
+<details><summary>Will it work without my phone?</summary><p>Yes, the alarm runs on the watch after installation. Set a fresh alarm each night. Tracking ends after 12 hours. Battery loss, permissions or force-stopping the app can interrupt delivery.</p></details>
+</div>
+</section>
+</main>
+<footer class="wrap"><a href="#top" class="brand"><img src="assets/mark.svg" alt="" width="28" height="28">AdaptiveWake</a><span>Made by <a href="https://github.com/FaizanTabassum">Faizan Tabassum</a></span><a href="https://github.com/FaizanTabassum/AdaptiveWake/issues">Send feedback ↗</a></footer>
+<dialog id="picker"><form method="dialog"><label>Latest wake time<input type="time" id="input" required></label><button class="cta" value="save">Apply to demo</button><button value="cancel" formnovalidate>Cancel</button></form></dialog>
+</body></html>
