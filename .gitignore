@@ -16,3 +16,5 @@ __pycache__/
 *.idsig
 graphify-out/
 generated_images/
+sleep-accel-*.zip
+motion-and-heart-rate-from-a-wrist-worn-wearable-and-labeled-sleep-from-polysomnography-*/

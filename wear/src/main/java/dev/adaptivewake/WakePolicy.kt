@@ -4,7 +4,9 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class WakeMode(val label: String) { DEADLINE("Deadline"), RECOVERY("Recovery"), LIGHT("Light sleep") }
+enum class WakeMode(val label: String) {
+    DEADLINE("Deadline"), RECOVERY("Recovery"), LIGHT("Light sleep"), PULSE("Pulse lab")
+}
 enum class Trigger(val label: String) {
     MOVEMENT("Waking movement"), RECOVERED("9h estimated sleep"), FIXED("Latest wake time"),
     LIGHT("Likely light sleep")
@@ -21,6 +23,7 @@ data class WakePlan(
         if (nowMs >= latestMs) return Trigger.FIXED
         if (estimate == null) return null
         when (mode) {
+            WakeMode.PULSE -> return null // Shadow predictions never schedule an early alarm.
             WakeMode.LIGHT -> return null // Only the paired phone can request this early alarm.
             WakeMode.DEADLINE -> if (latestMs - nowMs > windowMinutes * 60_000L) return null
             WakeMode.RECOVERY -> {
@@ -41,7 +44,7 @@ data class WakePlan(
             when (trigger) {
                 Trigger.FIXED -> nowMs >= latestMs
                 Trigger.LIGHT -> mode == WakeMode.LIGHT && nowMs in latestMs - windowMinutes * 60_000L until latestMs
-                else -> mode != WakeMode.LIGHT
+                else -> mode == WakeMode.DEADLINE || mode == WakeMode.RECOVERY
             }
 
     // Never silently drop the backup when an early alarm times out unacknowledged.

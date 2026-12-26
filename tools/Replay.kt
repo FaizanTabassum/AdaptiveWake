@@ -8,6 +8,9 @@ fun main(args: Array<String>) {
     var start: Long? = null
     var duration = 0L
     var complete = false
+    var pulseLab = false
+    val stages = mutableListOf<String>()
+    var pick: Long? = null
     File(args.single()).forEachLine { line ->
         val fields = line.split(',', limit = 10)
         if (fields.size < 10) return@forEachLine
@@ -16,6 +19,9 @@ fun main(args: Array<String>) {
         duration = maxOf(duration, ms)
         when (fields[0]) {
             "start" -> start = fields[2].toLong()
+            "sensor" -> if (fields[9].startsWith("Pulse lab")) pulseLab = true
+            "stage" -> stages.add(fields[9].substringBefore(' '))
+            "candidate" -> pick = ms
             "motion" -> estimator.motion(ms, fields[3].toFloat(), fields[4].toFloat(), fields[5].toFloat())
             "heart" -> estimator.pulse(ms, fields[6].toFloat(), fields[7].toInt())
             "awake" -> marks.add(ms)
@@ -23,18 +29,26 @@ fun main(args: Array<String>) {
         }
     }
     val origin = requireNotNull(start) { "Missing session start" }
-    val result = estimator.estimate(duration)
     println("\nExperimental sleep estimate • ${java.time.ZoneId.systemDefault()}")
     if (!complete) println("Partial log. Results end at the last available sensor timestamp.")
-    println(result.summary(origin))
+    val states = if (pulseLab) {
+        println("Pulse lab · recorded predictions")
+        for ((stage, count) in stages.groupingBy { it }.eachCount())
+            println("$stage  ${span(count * WINDOW_MS)}")
+        pick?.let { println("Silent pick  ${clockTime(origin + it)}") }
+        stages
+    } else {
+        val result = estimator.estimate(duration)
+        println(result.summary(origin))
+        result.windows.map { it.label }
+    }
     println("\nTimeline")
     var from = 0
-    val states = result.windows
     for (i in 1..states.size) {
         if (i == states.size || states[i] != states[from]) {
             val begin = clockTime(origin + from * WINDOW_MS)
             val end = clockTime(origin + i * WINDOW_MS)
-            println("$begin – $end  ${states[from].label}  ${span((i - from) * WINDOW_MS)}")
+            println("$begin – $end  ${states[from]}  ${span((i - from) * WINDOW_MS)}")
             from = i
         }
     }
@@ -42,7 +56,7 @@ fun main(args: Array<String>) {
     if (unscored > 0) println("Unscored tail  ${unscored / 1000}s")
     for (mark in marks) {
         val state = states.getOrNull((mark / WINDOW_MS).toInt())
-        val flag = if (state == SleepState.ASLEEP) " (mismatch)" else ""
-        println("${clockTime(origin + mark)}  Marked awake • estimate: ${state?.label ?: "Unscored"}$flag")
+        val flag = if (state == SleepState.ASLEEP.label || state in listOf("LIGHT", "DEEP", "REM")) " (mismatch)" else ""
+        println("${clockTime(origin + mark)}  Marked awake • estimate: ${state ?: "Unscored"}$flag")
     }
 }

@@ -8,15 +8,16 @@
 
 1. Tap the large time or scroll to **Edit latest time**. Swipe the hour and minute wheels, then tap **Done**. Check **Today** or **Tomorrow** on the main screen.
 2. Tap the mode name or scroll down to switch modes. In Deadline, tap **Window** to cycle through 15, 30, 45 and 60 minutes. The default is 30 minutes. Recovery starts with a suggested time about 10 hours ahead. Each mode remembers the last time you edited.
-3. Tap **Set alarm**. Enable notifications and exact alarm access if prompted, then retry if the watch sent you to Settings. Heart rate is optional. Confirm the watch shows **Set** and the expected latest time.
+3. Tap **Set alarm**. Enable notifications and exact alarm access if prompted, then retry if the watch sent you to Settings. Heart rate is optional for movement modes. Pulse lab needs it to estimate stages. Confirm the watch shows **Set** and the expected latest time.
 4. **Cancel alarm** ends tracking and removes the wake plan. **Keep fixed alarm only** in the recording notification ends sensor tracking while leaving the backup armed. When the alarm rings, dismiss it on the watch or through the alarm notification. Dismissing also cancels that night's backup.
 
 | Mode | When it rings |
 | --- | --- |
 | Deadline | First detected wake opportunity inside the chosen window. Otherwise the selected latest time. |
 | Recovery | First detected wake opportunity after 8 hours of estimated sleep, or when the live estimate reaches 9 hours. The selected latest time takes priority even if fewer than 8 hours have accumulated. |
+| [Pulse lab](PULSE.md) | Fixed time only. The watch records experimental pulse-based stages and a silent wake suggestion. |
 
-A wake opportunity means two consecutive active 30-second windows immediately after estimated sleep, with fresh accelerometer data and no reported loss of skin contact. Sensor batching, classification and the extra 30-second buffer delay live decisions. The nine-hour threshold refers to the **reported estimate**. These rules do not identify sleep stages.
+In Deadline and Recovery, a wake opportunity means two consecutive active 30-second windows immediately after estimated sleep, with fresh accelerometer data and no reported loss of skin contact. Sensor batching, classification and the extra 30-second buffer delay live decisions. The nine-hour threshold refers to the **reported estimate**. These rules do not identify sleep stages.
 
 The watch requests its system alarm tone and a repeating vibration. Alarm volume, watch settings and notification permissions affect delivery. If the full-screen view does not appear, open the app or its notification. Ringing times out after five minutes. An unanswered early ring leaves the later fixed alarm in place. If the fixed time arrives during an early ring, the timer restarts without layering two sounds.
 
@@ -32,9 +33,9 @@ If the watch is already connected, use `./Watch.command install SERIAL` or `./Wa
 
 **What to look for** — At the requested 5 Hz, ten minutes would yield about 3,000 motion samples. Hardware rates vary. Long gaps during screen-off time, no motion, no valid pulse or an incomplete log are useful findings. Heart rate can be reported only on changes, so pulse intervals alone do not prove data loss. Compare a longer test against a similar period without logging before judging battery cost. No watch measurements have been verified yet.
 
-## How the sleep estimate works
+## How the movement estimate works
 
-These are uncalibrated engineering defaults for testing. Stillness while reading, lying awake or leaving the watch on a desk can produce false sleep. Movement during sleep can cause false awakenings. We have no validated sleep stages or accuracy measurements.
+These are uncalibrated engineering defaults for testing. Stillness while reading, lying awake or leaving the watch on a desk can produce false sleep. Movement during sleep can cause false awakenings. These movement modes have no validated stage or accuracy measurements. See [Pulse lab](PULSE.md) for the separate experiment.
 
 1. `SleepEstimator.kt` divides elapsed sensor time into 30-second windows. Each second is marked active if two adjacent accelerometer readings within one second differ by at least 0.45 m/s² in their three-axis vector. Each window needs valid samples in at least 24 distinct seconds.
 2. A window with at most two active seconds is quiet. Twenty consecutive quiet windows confirm estimated sleep, backdated to the start of that ten-minute stretch. Shorter runs are labelled **Settling** and excluded from the total.
@@ -42,7 +43,7 @@ These are uncalibrated engineering defaults for testing. Stillness while reading
 4. Poor motion coverage or explicit heart-sensor loss of contact resets the count. Those windows stay **Unknown** and add no sleep or wake events. After loss of contact, scoring resumes the window after the next valid pulse. Missing heart permission or infrequent BPM updates alone do not block motion scoring. Pulse values do not determine sleep depth.
 5. Live details lag by one extra window for batching. Stop recalculates from all complete windows up to 12 hours. The final partial window is excluded. **I’m awake** adds a reference marker to the log without changing the estimate. A tap can itself cause movement.
 
-Replay a CSV from any release with `./tools/offline-build.sh --replay sensor-data/FILENAME.csv`. The watch and Mac use the same Kotlin code. Each displays clock times in its local time zone. The Mac prints the timeline without modifying the CSV. Mismatches are useful for calibration, and one matching tap does not validate an entire night.
+Replay a CSV from any release with `./tools/offline-build.sh --replay sensor-data/FILENAME.csv`. For movement, the watch and Mac use the same Kotlin code. For Pulse lab, replay displays the stage timeline and any silent pick saved on the watch. Each displays clock times in its local time zone. The Mac prints the timeline without modifying the CSV. Mismatches are useful for calibration, and one matching tap does not validate an entire night.
 
 ## How it works
 

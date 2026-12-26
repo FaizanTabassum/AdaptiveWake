@@ -8,7 +8,9 @@ class SessionLog(
     private val out: Writer,
     private val originNs: Long,
     private val unixStartMs: Long,
-    private val batteryStart: Int?
+    private val batteryStart: Int?,
+    pulseModel: PulseModel? = null,
+    shadowWindow: StageWindow? = null
 ) : Closeable {
     var motionCount = 0L
         private set
@@ -18,7 +20,30 @@ class SessionLog(
         private set
     var pulseTimeNs = 0L
         private set
-    private val estimator = SleepEstimator()
+    private val estimator by lazy { SleepEstimator() }
+    private val detector = shadowWindow?.let { LightDetector(it) }
+    private var receivedMs = 0L
+    private var candidate: Long? = null
+    private val totals = mutableMapOf<PulseStage?, Long>()
+    private var stageEnd = 0L
+    private var lastStage: PulsePrediction? = null
+    private val windows = pulseModel?.let { model ->
+        PulseWindows { end, features ->
+            val prediction = model.predict(features)
+            val stage = prediction?.stage
+            totals[stage] = totals.getOrDefault(stage, 0L) + WINDOW_MS
+            lastStage = prediction
+            stageEnd = end
+            marker("stage", originNs + end * 1_000_000, null,
+                if (prediction == null) "UNKNOWN" else "${prediction.stage} ${prediction.score}")
+            if (candidate == null && receivedMs > 0 && detector?.predict(
+                    unixStartMs + end, stage == PulseStage.LIGHT, prediction?.score ?: 0.0,
+                    unixStartMs + receivedMs) != null) {
+                candidate = unixStartMs + receivedMs
+                marker("candidate", originNs + receivedMs * 1_000_000, null, "Silent light sleep pick")
+            }
+        }
+    }
     private var lastWindow = -1L
     var liveEstimate: SleepEstimate? = null
         private set
@@ -30,6 +55,7 @@ class SessionLog(
     init {
         out.write("event,elapsed_ms,unix_ms,x,y,z,bpm,accuracy,battery_pct,detail\n")
         marker("start", originNs, batteryStart)
+        if (windows != null) sensor("Pulse lab v1")
         out.flush()
     }
 
@@ -46,7 +72,7 @@ class SessionLog(
     fun sensor(description: String) = marker("sensor", originNs, null, description)
 
     fun motion(ns: Long, x: Float, y: Float, z: Float, accuracy: Int) {
-        if (ns < originNs) return
+        if (ns < originNs || windows != null) return
         out.write("${prefix("motion", ns)},$x,$y,$z,,$accuracy,,\n")
         estimator.motion((ns - originNs) / 1_000_000, x, y, z)
         motionCount++
@@ -54,12 +80,26 @@ class SessionLog(
         lastMotion = ns
     }
 
-    fun pulse(ns: Long, bpm: Float, accuracy: Int) {
+    fun pulse(ns: Long, bpm: Float, accuracy: Int, receivedNs: Long = ns) {
         if (ns < originNs) return
+        if (windows != null && (ns > receivedNs || (pulseTimeNs != 0L && ns <= pulseTimeNs))) return
         // Keep unreliable/off-wrist events in the log but never display them as a reading.
         out.write("${prefix("heart", ns)},,,,$bpm,$accuracy,,\n")
-        estimator.pulse((ns - originNs) / 1_000_000, bpm, accuracy)
-        lastPulse = if (accuracy > 0 && bpm.isFinite() && bpm >= 1) bpm.toInt() else null
+        val ms = (ns - originNs) / 1_000_000
+        val valid = accuracy > 0 && bpm.isFinite() && bpm >= 1
+        if (windows != null) {
+            receivedMs = (receivedNs - originNs) / 1_000_000
+            lastPulse = if (valid && bpm in 30f..200f) bpm.toInt() else null
+            if (lastPulse == null) {
+                detector?.reset()
+                receivedMs = 0
+            }
+            windows.sample(ms, bpm.toDouble(), accuracy)
+            if (lastPulse == null) lastStage = null
+        } else {
+            estimator.pulse(ms, bpm, accuracy)
+            lastPulse = if (valid) bpm.toInt() else null
+        }
         pulseTimeNs = ns
         if (lastPulse != null) validPulseCount++
     }
@@ -71,6 +111,15 @@ class SessionLog(
     }
 
     fun live(nowNs: Long): String {
+        if (windows != null) {
+            val age = (nowNs - originNs) / 1_000_000 - stageEnd
+            val stage = lastStage?.takeIf { age in 0..StageWindow.MAX_AGE }
+            return when {
+                stage != null -> "Estimated · ${stage.stage.label}"
+                stageEnd < 120_000L -> "Learning pulse · 2 min"
+                else -> "Stage unknown"
+            }
+        }
         // Leave one extra window for batched samples. Stop uses all complete windows.
         val elapsed = ((nowNs - originNs) / 1_000_000 - WINDOW_MS).coerceAtLeast(0)
         val complete = elapsed / WINDOW_MS
@@ -95,6 +144,8 @@ class SessionLog(
     }
 
     fun finish(nowNs: Long, battery: Int?, reason: String): String {
+        receivedMs = 0 // Closing a file can never generate an alarm candidate.
+        windows?.advance((nowNs - originNs) / 1_000_000)
         marker("stop", nowNs, battery, reason)
         out.flush()
         val gap = maxOf(longestMotionGap, nowNs - lastMotion) / 1_000_000L
@@ -102,6 +153,15 @@ class SessionLog(
         return buildString {
             appendLine(reason)
             appendLine("${duration / 60} min ${duration % 60} sec")
+            if (windows != null) {
+                appendLine("Pulse lab · estimates")
+                for (stage in PulseStage.entries)
+                    appendLine("${stage.label}  ${span(totals[stage] ?: 0)}")
+                appendLine("Unknown  ${span(totals[null] ?: 0)}")
+                if (detector != null) appendLine(candidate?.let { "Silent pick  ${clockTime(it)}" } ?: "No early pick")
+                if (batteryStart != null && battery != null) append("Battery  $batteryStart% → $battery%")
+                return@buildString
+            }
             val result = estimator.estimate((nowNs - originNs) / 1_000_000)
             appendLine(result.summary(unixStartMs))
             if (validPulseCount == 0L) appendLine("Motion only")

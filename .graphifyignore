@@ -16,3 +16,6 @@ gradlew
 gradlew.bat
 docs/assets/
 **/drawable-nodpi/
+sleep-accel-*.zip
+motion-and-heart-rate-from-a-wrist-worn-wearable-and-labeled-sleep-from-polysomnography-*/
+wear/src/main/assets/pulse-v1.txt

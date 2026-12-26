@@ -10,6 +10,8 @@ Say you need to be up by **07:00** and choose a 30-minute window. From **06:30**
 
 > **Early preview · v0.4.0** — Alarm rules and simulated nights pass the automated tests. Overnight delivery, battery use and sleep estimates still need checking on real watches. Keep a separate backup alarm while testing.
 
+**On this development branch** · [Pulse lab](PULSE.md) estimates four sleep stages using heart rate alone. It records a proposed wake time silently and rings at the fixed time. The 0.4.0 download above uses the two modes below.
+
 ## Two ways to wake
 
 ![Illustrated watch previews showing Deadline at 07:00 and Recovery at 09:00](docs/assets/modes.jpg)

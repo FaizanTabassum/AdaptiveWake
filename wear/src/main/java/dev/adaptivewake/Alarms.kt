@@ -61,7 +61,7 @@ object Alarms {
     fun early(c: Context, plan: WakePlan, reason: Trigger): Boolean {
         if (current(c)?.id != plan.id || reason == Trigger.FIXED ||
             System.currentTimeMillis() >= plan.latestMs) return false
-        if ((plan.mode == WakeMode.LIGHT) != (reason == Trigger.LIGHT)) return false
+        if (plan.mode == WakeMode.PULSE || (plan.mode == WakeMode.LIGHT) != (reason == Trigger.LIGHT)) return false
         // An independent exact event lets Android wake the ringing service from the background.
         return schedule(c, plan, reason)
     }

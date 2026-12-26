@@ -148,7 +148,8 @@ class MainActivity : Activity() {
 
     private fun nextMode() = when (mode) {
         WakeMode.DEADLINE -> WakeMode.RECOVERY
-        WakeMode.RECOVERY -> if (resources.getBoolean(R.bool.stage_alarm)) WakeMode.LIGHT else WakeMode.DEADLINE
+        WakeMode.RECOVERY -> WakeMode.PULSE
+        WakeMode.PULSE -> if (resources.getBoolean(R.bool.stage_alarm)) WakeMode.LIGHT else WakeMode.DEADLINE
         WakeMode.LIGHT -> WakeMode.DEADLINE
     }
 
@@ -302,7 +303,8 @@ class MainActivity : Activity() {
         busyUntil = SystemClock.elapsedRealtime() + 1500
         try {
             startForegroundService(Intent(this, RecorderService::class.java)
-                .putExtra(RecorderService.PLAN_ID, plan?.id))
+                .putExtra(RecorderService.PLAN_ID, plan?.id)
+                .putExtra(RecorderService.PULSE_TEST, plan == null && mode == WakeMode.PULSE))
         } catch (_: RuntimeException) {
             notice = "Tracking unavailable"
         }
@@ -354,12 +356,17 @@ class MainActivity : Activity() {
         val day = if (target.toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
             "Today" else "Tomorrow"
         val latest = target.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
+        val lab = selectedMode == WakeMode.PULSE
         val stages = selectedMode == WakeMode.LIGHT && (setup || plan != null)
         val connected = stages && plan != null && Alarms.phoneSeenAt > 0 &&
             elapsed - Alarms.phoneSeenAt in 0L..90_000L
-        val range = if (selectedMode == WakeMode.RECOVERY) "8–9h of sleep" else "$length min"
+        val range = when (selectedMode) {
+            WakeMode.PULSE -> "Fixed only"
+            WakeMode.RECOVERY -> "8–9h of sleep"
+            else -> "$length min"
+        }
         val ready = !requesting && elapsed >= busyUntil
-        val night = !ringing && selectedMode == WakeMode.RECOVERY
+        val night = !ringing && (lab || selectedMode == WakeMode.RECOVERY)
         val accent = if (night) lavender else dawn
         val scene = if (night) R.drawable.night else R.drawable.dawn
         if (scene != lastScene) {
@@ -378,7 +385,7 @@ class MainActivity : Activity() {
         test.isEnabled = ready
         changeWindow.visibility = if (setup && mode != WakeMode.RECOVERY) View.VISIBLE else View.GONE
         changeMode.text = "Use ${nextMode().label}"
-        changeWindow.text = "Window · $windowMinutes min"
+        changeWindow.text = if (lab) "Test window · $windowMinutes min" else "Window · $windowMinutes min"
         mark.visibility = if (live && !ringing) View.VISIBLE else View.GONE
         mark.text = if (state.marked == 0) "I’m awake" else "I’m awake · ${state.marked}"
         action.isEnabled = plan != null || (ready && (idle || live))
@@ -389,6 +396,7 @@ class MainActivity : Activity() {
         explanation.text = when (selectedMode) {
             WakeMode.DEADLINE -> "Wake on movement in the last $length min.\nLatest $latest."
             WakeMode.RECOVERY -> "Wake after 8–9h of estimated sleep.\nLatest $latest always wins."
+            WakeMode.PULSE -> "Fixed alarm at $latest.\nTests a silent wake time in the last $length min using pulse."
             WakeMode.LIGHT -> "Wake in estimated light sleep in the last $length min.\nFixed alarm at $latest."
         }
         if (stages && preview - now > SleepEstimator.LIMIT_MS)
@@ -431,7 +439,7 @@ class MainActivity : Activity() {
                     String.format(Locale.US, "%02d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
                 subtitle.text = "No alarm"
                 action.text = if (live) "Stop & save" else "Please wait"
-                explanation.text = "Recording only"
+                explanation.text = if (lab) "Pulse lab · recording only" else "Recording only"
             }
         }
         details.text = if (stages) {
@@ -447,9 +455,13 @@ class MainActivity : Activity() {
                     "No recent pulse"
                 else -> "${state.pulse} bpm"
             }
-            "${state.estimate}\n$pulse\nMotion  ${state.motion}\nValid pulse  ${state.heart}"
+            if (lab) {
+                val fresh = state.pulse != null && SystemClock.elapsedRealtimeNanos() - state.pulseNs in 0..45_000_000_000L
+                if (fresh) "${state.estimate}\n$pulse" else "Waiting for pulse"
+            } else "${state.estimate}\n$pulse\nMotion  ${state.motion}\nValid pulse  ${state.heart}"
         } else state.message.ifEmpty { RecorderService.lastResult(this) }.ifEmpty { "No recordings yet" }
         info.text = (if (stages) "Experimental sleep stages. Requires an authorized phone setup."
+            else if (lab) "Experimental stages from heart rate alone. Wear snugly. No early ring.\nModel data · Walch, PhysioNet (2019) · ODC-By 1.0 · doi.org/10.13026/hmhs-py35"
             else "Experimental motion estimates. Stillness can look like sleep.") +
             "\n\nUse a separate backup alarm while testing."
     }
