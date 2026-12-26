@@ -37,7 +37,7 @@ em{font-style:normal;color:var(--accent);background:linear-gradient(115deg,var(-
 .cta:hover,.face button:hover{filter:brightness(1.1);transform:translateY(-2px)}
 .try{padding:12px 0;gap:8px}
 small,.hint,footer{color:#a6a6b8;font-size:14px}
-.stage{position:relative;display:grid;justify-items:center;justify-self:center;width:min(100%,clamp(396px,calc(81svh - 163px),580px));container-type:inline-size}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;justify-self:center;width:min(100%,clamp(425px,calc(81svh - 163px),580px));container-type:inline-size}
 .product{position:relative;width:83%;aspect-ratio:1;margin:18% 0 21%;filter:drop-shadow(8px 22px 21px #040311ad)}
 .case{position:absolute;width:100%;height:auto;top:50%;transform:translateY(-50%);pointer-events:none;-webkit-user-drag:none}
 .face{position:absolute;inset:14.475%;border-radius:50%;background:#070914 url(assets/dawn.webp) center/cover;box-shadow:0 0 0 1px #353743,inset 0 0 8px #03061977;container-type:inline-size;isolation:isolate;transition:box-shadow .4s}
@@ -108,7 +108,7 @@ dialog .cta{width:100%;margin:23px 0 16px}
 }
 @media(max-width:810px){
 header{height:74px}nav{display:none}.hero,.section{grid-template-columns:100%;gap:0}.hero{padding:54px 0 48px}.sky:before,.sky:after{background-size:auto 69%;background-position:72% 100%;mask-image:linear-gradient(transparent 30%,#000 55%)}
-.intro{text-align:center}.intro .kicker,.actions{justify-content:center}h1{font-size:clamp(38px,12.3vw,83px);margin:20px 0}.intro p{font-size:17px;margin:auto;text-wrap:pretty}.actions{margin:24px 0 13px}.stage{width:min(100%,475px);margin:29px auto 0;scroll-margin-top:15px}.product{width:84%}.section{padding:65px 0}.install>div>p{max-width:none}ol{margin-top:56px}.section>div+div{margin-top:23px}footer{flex-wrap:wrap;gap:14px}footer span{order:3;flex-basis:100%}.faq h2{margin-bottom:0}
+.intro{text-align:center}.intro .kicker,.actions{justify-content:center}h1{font-size:clamp(38px,12.3vw,83px);margin:20px 0}.intro p{font-size:17px;margin:auto;text-wrap:pretty}.actions{margin:24px 0 13px}.stage{width:min(100%,475px);margin:29px auto 0;scroll-margin-top:15px}.product{width:93%;margin:20% 0 24%}.section{padding:65px 0}.install>div>p{max-width:none}ol{margin-top:56px}.section>div+div{margin-top:23px}footer{flex-wrap:wrap;gap:14px}footer span{order:3;flex-basis:100%}.faq h2{margin-bottom:0}
 }
 @media(max-width:470px){
 .github{padding:8px 13px;font-size:13px}.github svg:last-child{display:none}.brand{gap:6px;font-size:19px}.brand img{width:30px}
