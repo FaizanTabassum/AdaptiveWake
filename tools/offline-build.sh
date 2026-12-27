@@ -18,14 +18,15 @@ compile() {
 
 core="$src/java/dev/adaptivewake"
 if [[ ${1:-} == --train-pulse ]]; then
-    compile -cp "$stdlib" "$core/SleepEstimator.kt" "$core/PulseStages.kt" "$core/SessionLog.kt" shared/*.kt tools/PulseStudy.kt -d "$out/study.jar"
+    compile -cp "$stdlib" "$core/SleepEstimator.kt" "$core/PulseStages.kt" "$core/BeatWindows.kt" "$core/SessionLog.kt" shared/*.kt tools/PulseStudy.kt -d "$out/study.jar"
     exec python3 tools/train_pulse.py "${2:?Pass sleep-accel-1.0.0.zip}" "$out/study.jar:$stdlib"
 fi
 if [[ ${1:-} == --replay ]]; then
     compile -cp "$stdlib" "$core/SleepEstimator.kt" tools/Replay.kt -d "$out/replay.jar"
     exec java -cp "$out/replay.jar:$stdlib" ReplayKt "${2:?Pass a session CSV path}"
 fi
-compile -cp "$stdlib" "$core/WakePolicy.kt" "$core/SessionLog.kt" "$core/SleepEstimator.kt" "$core/PulseStages.kt" shared/*.kt tools/Replay.kt tests/*.kt -d "$out/tests.jar"
+compile -cp "$stdlib" "$core/WakePolicy.kt" "$core/SessionLog.kt" "$core/SleepEstimator.kt" "$core/PulseStages.kt" "$core/BeatWindows.kt" shared/*.kt tools/Replay.kt tests/*.kt -d "$out/tests.jar"
+java -cp "$out/tests.jar:$stdlib" BeatTestKt
 java -cp "$out/tests.jar:$stdlib" PulseTestKt
 java -cp "$out/tests.jar:$stdlib" ReplayKt "$out/pulse-simulated.csv" > "$out/pulse-replay.txt"
 grep -Fq 'Silent pick' "$out/pulse-replay.txt"
@@ -50,7 +51,7 @@ if [[ ${1:-} != --release ]]; then
 fi
 aapt2 compile --dir "$src/res" -o "$out/resources.zip"
 aapt2 link -I "$android" --manifest "$out/AndroidManifest.xml" --min-sdk-version 30 \
-    --target-sdk-version 36 --version-code 5 --version-name 0.5.0-pulse -A "$src/assets" \
+    --target-sdk-version 36 --version-code 6 --version-name 0.6.0-pulse -A "$src/assets" \
     --java "$out/generated" -o "$out/base.apk" "$out/resources.zip"
 javac --release 17 -d "$out/classes" "$out/generated/dev/adaptivewake/R.java"
 compile -cp "$android:$stdlib:$out/classes" "$src/java" shared/*.kt -d "$out/app.jar"

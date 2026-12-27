@@ -2,7 +2,7 @@
 
 [Back to overview](README.md) · [Interactive demo](https://faizantabassum.github.io/AdaptiveWake/#demo)
 
-**Builds and data** — The downloadable preview is signed with a release key. `Watch.command` installs a development build signed with a different key so the sensor CSV can be read with ADB. Android will reject an in-place switch between the two signatures. Export any data you need before uninstalling a debug build. Uninstalling erases the app’s local history and alarm. Use the same build type for updates.
+**Builds and data** — The downloadable preview is signed with a release key. In `Watch.command`, **4** installs the locally signed build, and **3** copies a [Pulse lab summary](PULSE.md#compare-a-night-with-samsung-health) after you export it. **1** installs a development build signed with a different key so the raw sensor CSV can be read with ADB. Android will reject an in-place switch between the two signatures. Export any data you need before uninstalling a debug build. Uninstalling erases the app’s local history and alarm. Use the same build type for updates.
 
 ## Set an alarm
 

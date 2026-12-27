@@ -10,7 +10,7 @@ Say you need to be up by **07:00** and choose a 30-minute window. From **06:30**
 
 > **Early preview · v0.4.0** — Alarm rules and simulated nights pass the automated tests. Overnight delivery, battery use and sleep estimates still need checking on real watches. Keep a separate backup alarm while testing.
 
-**On this development branch** · [Pulse lab](PULSE.md) estimates four sleep stages using heart rate alone. It records a proposed wake time silently and rings at the fixed time. The 0.4.0 download above uses the two modes below.
+**On this development branch** · [Pulse lab](PULSE.md) estimates four sleep stages using heart rate alone. It records a proposed wake time silently and rings at the fixed time. Version 0.6 adds optional beat timing and [offline comparison with Samsung Health](PULSE.md#compare-a-night-with-samsung-health). The 0.4.0 download above uses the two modes below.
 
 ## Two ways to wake
 
@@ -29,7 +29,7 @@ Say you need to be up by **07:00** and choose a 30-minute window. From **06:30**
 2. With only your watch connected, run `adb install -r AdaptiveWake-watch.apk` from the download folder. Turn wireless debugging off afterwards.
 3. Tap the mode name to change it, tap the time to edit it, then **Set alarm**. Allow notifications and exact alarms if prompted. Test a deadline two minutes ahead with the screen off.
 
-No companion app, account or internet permission. Sensor records stay on the watch unless you export them from a development build. The signed preview and debug versions use different keys. [Read before switching](DEVELOPMENT.md).
+No companion app, account or internet permission. Raw sensor records stay on the watch unless you export them from a development build. Pulse lab also lets you save a summary to the watch’s shared Downloads folder. The signed preview and debug versions use different keys. [Read before switching](DEVELOPMENT.md).
 
 ## Under the hood
 

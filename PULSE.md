@@ -4,12 +4,32 @@ Pulse lab estimates **awake, light, deep and REM** from wrist heart rate every 3
 
 ## Try it
 
-1. Use the 0.5.0-pulse watch build. Tap the mode name until you see **Pulse lab**. The published 0.4.0 APK predates this experiment.
+1. Use the 0.6.0-pulse watch build. On the development Mac, choose **4** in `Watch.command` to install the signed APK. Tap the mode name until you see **Pulse lab**. The published 0.4.0 APK predates this experiment.
 2. Choose **Test without alarm** for a short recording, or set a fixed time and a test window. Grant heart rate access and wear the watch snugly. Keep an independent backup during overnight testing.
 3. After at least two minutes, scroll to **Session details**. Check that pulse arrives with the screen off. Sparse readings, lost contact and warm-up time can leave intervals unknown. Tap **I’m awake** to record an independent reference.
 4. Stop the test or dismiss the alarm. Read the estimated time in each stage, unknown time, battery change and any silent pick. Compare the pick to how you felt and the recording quality. A watch app's retrospective stage chart cannot establish ground truth.
 
-No accelerometer, phone, microphone, internet or subscription is used in Pulse lab. A denied permission or failed sensor leaves a successfully armed fixed alarm in place. Local CSV files contain heart rate, sensor status, stage estimates, model scores, awake markers and any silent pick. [Debug builds can export a timeline](DEVELOPMENT.md). Keep personal logs private.
+No accelerometer, phone, microphone, internet or subscription is used in Pulse lab. A denied permission or failed sensor leaves a successfully armed fixed alarm in place. Local CSV files contain heart rate, available heartbeat timestamps and confidence, sensor status, stage estimates, model scores, awake markers and any silent pick. Keep personal logs private.
+
+## Check beat timing
+
+**Session details** shows **BPM only** when Android cannot register its optional [heartbeat sensor](https://developer.android.com/reference/android/hardware/Sensor#TYPE_HEART_BEAT). **Waiting for beats** means registration succeeded but intervals have yet to arrive. A rising count means the watch is delivering individual peaks. The [Samsung Health Sensor SDK](https://developer.samsung.com/health/sensor/process.html) is a separate partner integration and is absent from this APK.
+
+[BeatWindows](wear/src/main/java/dev/adaptivewake/BeatWindows.kt) calculates the root mean square of successive interval differences (RMSSD) in milliseconds. Each 30-second window needs a valid pulse, at least 20 seconds of beat coverage and 12 successive interval pairs. Missing contact, peak confidence below 0.8, intervals outside 300–2,000 ms or adjacent changes over 20% invalidate the window. The watch waits for both sensor batches before reporting the median of accepted windows. These are experimental quality checks. Wrist pulse variability can differ from ECG measurements.
+
+The staging model still uses BPM alone. The training data lacks individual beat timings. No beat intervals are inferred from BPM, and the new measurements cannot trigger an alarm. **Awake checks** counts one check per distinct tapped interval and reports unknown intervals separately.
+
+## Compare a night with Samsung Health
+
+1. Before starting a new session, tap **Export last night** in Pulse lab and confirm **Save**. The watch writes a CSV to shared `Download/AdaptiveWake`. It contains timestamps, stage estimates and scores, RMSSD summaries, battery levels, awake markers and the silent pick. Raw sensor readings stay in the app.
+2. On the Mac, put one Samsung Health `*sleep_stage*.csv` file in the ignored `sensor-data/` directory. Open `Watch.command` and choose **3** to copy the newest exported summary and compare. Without a matching reference file you still get a signal report. Delete shared CSV copies after transfer and turn off wireless debugging.
+3. To compare two files already on the Mac, run the command below with their actual names.
+
+```sh
+python3 tools/report.py sensor-data/pulse-EXAMPLE.csv --samsung sensor-data/com.samsung.health.sleep_stage.EXAMPLE.csv
+```
+
+The reader accepts [Samsung stage codes](https://developer.samsung.com/health/android/data/api-reference/com/samsung/android/sdk/healthdata/HealthConstants.SleepStage.html) 40001–40004 or the text labels awake, light, deep and REM. Times may be Unix milliseconds or ISO dates. Dates without an explicit offset are read as UTC. Check that your export uses this convention. The report measures agreement by overlapping duration and shows Samsung's estimate at the silent pick. Gaps and unknown stages are excluded. Conflicting reference intervals are rejected. Agreement with another wearable cannot establish clinical accuracy.
 
 ## What the model sees
 

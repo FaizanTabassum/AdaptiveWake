@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private lateinit var explanation: TextView
     private lateinit var test: Button
     private lateinit var mark: Button
+    private lateinit var export: Button
     private lateinit var details: TextView
     private lateinit var info: TextView
     private fun dp(size: Int) = (size * resources.displayMetrics.density).roundToInt()
@@ -205,9 +206,29 @@ class MainActivity : Activity() {
         }
         details.setPadding(dp(9), dp(14), dp(9), dp(14))
         (details.layoutParams as LinearLayout.LayoutParams).setMargins(dp(14), dp(8), dp(14), 0)
+        export = button("Export last night") { confirmExport() }
         info = label(12f, dim, 14).apply { setPadding(dp(22), 0, dp(22), 0) }
         setContentView(scroll)
         scroll.requestFocus()
+    }
+
+    private fun confirmExport() {
+        val file = RecorderService.summarySource(this) ?: return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Save summary?")
+            .setMessage("Copies times, stages, awake taps, RMSSD and battery to shared Downloads on this watch. Delete the CSV after transfer.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                export.isEnabled = false
+                Thread {
+                    val saved = runCatching { applicationContext.exportPulse(file) }.isSuccess
+                    runOnUiThread {
+                        export.isEnabled = true
+                        val message = if (saved) "Saved in Download/AdaptiveWake" else "Export failed. Check storage."
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
+                }.start()
+            }.show()
     }
 
     private fun loadTime() {
@@ -381,6 +402,8 @@ class MainActivity : Activity() {
         headline.contentDescription = if (setup) "Edit latest time, $latest" else null
         edit.visibility = if (setup) View.VISIBLE else View.GONE
         changeMode.visibility = edit.visibility
+        export.visibility = if (setup && lab && RecorderService.summarySource(this) != null)
+            View.VISIBLE else View.GONE
         test.visibility = if (stages) View.GONE else edit.visibility
         test.isEnabled = ready
         changeWindow.visibility = if (setup && mode != WakeMode.RECOVERY) View.VISIBLE else View.GONE
@@ -457,11 +480,12 @@ class MainActivity : Activity() {
             }
             if (lab) {
                 val fresh = state.pulse != null && SystemClock.elapsedRealtimeNanos() - state.pulseNs in 0..45_000_000_000L
-                if (fresh) "${state.estimate}\n$pulse" else "Waiting for pulse"
+                val reading = if (fresh) "${state.estimate}\n$pulse" else "Waiting for pulse"
+                "$reading\n${state.beatStatus}"
             } else "${state.estimate}\n$pulse\nMotion  ${state.motion}\nValid pulse  ${state.heart}"
         } else state.message.ifEmpty { RecorderService.lastResult(this) }.ifEmpty { "No recordings yet" }
         info.text = (if (stages) "Experimental sleep stages. Requires an authorized phone setup."
-            else if (lab) "Experimental stages from heart rate alone. Wear snugly. No early ring.\nModel data · Walch, PhysioNet (2019) · ODC-By 1.0 · doi.org/10.13026/hmhs-py35"
+            else if (lab) "Stages use heart rate. Beat timing is logged separately when available. No early ring.\nModel data · Walch, PhysioNet (2019) · ODC-By 1.0 · doi.org/10.13026/hmhs-py35"
             else "Experimental motion estimates. Stillness can look like sleep.") +
             "\n\nUse a separate backup alarm while testing."
     }

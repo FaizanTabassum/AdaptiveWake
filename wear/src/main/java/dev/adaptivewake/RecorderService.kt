@@ -23,6 +23,7 @@ data class Status(
     val pulse: Int? = null,
     val pulseNs: Long = 0,
     val heartEnabled: Boolean = false,
+    val beatStatus: String = "",
     val estimate: String = "",
     val marked: Int = 0,
     val message: String = ""
@@ -43,6 +44,9 @@ class RecorderService : Service(), SensorEventListener2 {
         @Volatile var status = Status()
             private set
 
+        fun summarySource(context: Context): File? = context.getSharedPreferences("recorder", MODE_PRIVATE)
+            .getString("pulseFile", null)?.let { File(context.filesDir, "sessions/$it") }
+
         fun lastResult(context: Context): String = context.getSharedPreferences("recorder", MODE_PRIVATE)
             .getString("last", "").orEmpty()
     }
@@ -55,6 +59,7 @@ class RecorderService : Service(), SensorEventListener2 {
     private var plan: WakePlan? = null
     private var earlyQueued = false
     private var pulseOnly = false
+    private var sessionFile: String? = null
 
     // Only the worker thread accesses the active file, registrations and flush state.
     private var log: SessionLog? = null
@@ -145,6 +150,7 @@ class RecorderService : Service(), SensorEventListener2 {
             val epoch = System.currentTimeMillis()
             startNs = SystemClock.elapsedRealtimeNanos()
             val file = File.createTempFile("night-$epoch-", ".csv", dir)
+            sessionFile = file.name
             val writer = file.bufferedWriter()
             try {
                 log = SessionLog(writer, startNs, epoch, battery(), model, shadow)
@@ -163,8 +169,18 @@ class RecorderService : Service(), SensorEventListener2 {
                 finish("Heart sensor unavailable")
                 return
             }
+            if (pulseOnly) {
+                val peaks = try {
+                    listen(Sensor.TYPE_HEART_BEAT, "Beat", 0)
+                } catch (_: RuntimeException) {
+                    log?.sensor("Beat registration failed")
+                    false
+                }
+                if (peaks) log?.enableBeats()
+            }
             if (!allowed) log?.sensor("Heart permission off")
-            status = Status(phase = Phase.RECORDING, startNs = startNs, heartEnabled = pulse)
+            status = Status(phase = Phase.RECORDING, startNs = startNs, heartEnabled = pulse,
+                beatStatus = if (pulseOnly) log?.beatStatus.orEmpty() else "")
             worker.postDelayed({ requestStop("12 hour limit") }, LIMIT_NS / 1_000_000)
         } catch (_: IOException) {
             finish("Storage error")
@@ -199,11 +215,13 @@ class RecorderService : Service(), SensorEventListener2 {
             when (event.sensor.type) {
                 Sensor.TYPE_ACCELEROMETER -> active.motion(event.timestamp, v[0], v[1], v[2], event.accuracy)
                 Sensor.TYPE_HEART_RATE -> active.pulse(event.timestamp, v[0], event.accuracy, now)
+                Sensor.TYPE_HEART_BEAT -> active.beat(event.timestamp, v[0], now)
             }
             active.checkpoint(now, ::battery)
-            if (now - lastUpdate >= 500_000_000L) {
+            if (now - lastUpdate >= 500_000_000L || (pulseOnly && event.sensor.type == Sensor.TYPE_HEART_RATE)) {
                 status = status.copy(motion = active.motionCount, heart = active.validPulseCount,
-                    pulse = active.lastPulse, pulseNs = active.pulseTimeNs, estimate = active.live(now))
+                    pulse = active.lastPulse, pulseNs = active.pulseTimeNs, estimate = active.live(now),
+                    beatStatus = if (pulseOnly) active.beatStatus else "")
                 val armed = plan
                 if (!pulseOnly && armed != null && !earlyQueued && stopReason == null) {
                     val reason = armed.decide(System.currentTimeMillis(), active.liveEstimate,
@@ -242,8 +260,9 @@ class RecorderService : Service(), SensorEventListener2 {
         if (pendingFlush.remove(sensor) && pendingFlush.isEmpty()) finish(reason)
     }
 
-    private fun remember(message: String) {
-        getSharedPreferences("recorder", MODE_PRIVATE).edit().putString("last", message).apply()
+    private fun remember(message: String, pulseFile: String? = null) {
+        getSharedPreferences("recorder", MODE_PRIVATE).edit().putString("last", message)
+            .putString("pulseFile", pulseFile).apply()
     }
 
     private fun finish(reason: String) {
@@ -251,14 +270,17 @@ class RecorderService : Service(), SensorEventListener2 {
         val active = log
         log = null
         var message = reason
+        var summaryFile: String? = null
         if (active != null) {
             try {
-                message = active.use { it.finish(SystemClock.elapsedRealtimeNanos(), battery(), reason) }
+                val now = SystemClock.elapsedRealtimeNanos()
+                message = active.use { it.finish(now, battery(), reason) }
+                if (pulseOnly && now - startNs >= WINDOW_MS * 1_000_000L) summaryFile = sessionFile
             } catch (_: IOException) {
                 message = "Storage error. Log incomplete."
             }
         }
-        remember(message)
+        remember(message, summaryFile)
         main.post {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
