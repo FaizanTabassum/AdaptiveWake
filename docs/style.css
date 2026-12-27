@@ -77,7 +77,7 @@ input[type=time],select,#goal b{display:block;width:100%;border:1px solid var(--
 #marker:before{content:"";position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:50%;background:white}
 .times{margin-top:9px}
 .outcome{gap:18px;border-bottom:1px solid var(--line);padding:24px 0}
-#sampleTime{font-size:clamp(36px,3.8vw,53px);font-weight:530;letter-spacing:-.055em;color:var(--accent);line-height:1}
+#sampleTime,#pulse time{font-size:clamp(36px,3.8vw,53px);font-weight:530;letter-spacing:-.055em;color:var(--accent);line-height:1}
 .check{margin:24px 0 18px;gap:9px;cursor:pointer}
 input[type=checkbox]{margin:0;accent-color:var(--accent);width:18px;height:18px}
 .install>div>p{font-size:18px;max-width:390px}
@@ -90,6 +90,12 @@ li+li{margin-top:34px}
 h3{font-size:21px;letter-spacing:-.025em}
 .install li a{text-decoration:underline;text-underline-offset:4px}
 code{display:block;overflow:auto;border-radius:14px;padding:15px;background:#171825;font-size:14px;color:var(--accent)}
+.pulse-link{display:block;margin-top:14px;color:var(--cold);font-size:15px}
+.pulse-link:hover{text-decoration:underline}
+#pulse{--accent:var(--cold)}
+#pulse .sim p{margin:6px 0 0;font-size:15px}
+#pulse .row{gap:10px}
+#pulse details:last-child{border:0;padding-bottom:0}
 .faq{align-items:start}
 summary{cursor:pointer;gap:14px;font-size:19px;font-weight:550;line-height:1.35;letter-spacing:-.02em}
 summary::-webkit-details-marker{display:none}
