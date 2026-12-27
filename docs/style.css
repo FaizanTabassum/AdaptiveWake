@@ -69,7 +69,7 @@ h2{font-size:clamp(46px,5.1vw,74px);margin:18px 0 30px}
 input[type=time],select,#goal b{display:block;width:100%;border:1px solid var(--line);color:#fff;background:#09091499;padding:10px;border-radius:12px;font-size:16px;height:48px;margin-top:6px}
 #goal b{font-weight:500}
 .timeline{height:106px;position:relative;border-bottom:1px solid var(--line)}
-.bars{display:flex;gap:3px;align-items:end;height:100%}
+.bars{display:flex;gap:1px;align-items:end;height:100%}
 .bars i{display:block;background:#5c5d7d;border-radius:12px 12px 0 0;flex:1;transition:height .35s}
 .bars .eligible{background:var(--accent)}
 #range,#marker{position:absolute;bottom:0;right:0;height:100%;background:linear-gradient(transparent,#ffffff11);border-left:1px dashed #ffffff4a}

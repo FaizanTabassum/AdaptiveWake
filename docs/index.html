@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AdaptiveWake — Smart alarm for Wear OS watches</title>
-<meta name="description" content="Pick the latest time you want to wake up. AdaptiveWake uses wrist movement to decide whether to ring earlier. Try the alarm demo and explore experimental sleep estimates in Pulse lab.">
+<meta name="description" content="AdaptiveWake uses heart rate patterns on a Wear OS watch to estimate light sleep and choose when to wake you. Try the simulated alarm.">
 <meta name="theme-color" content="#080910">
 <meta property="og:title" content="AdaptiveWake · A smart alarm for your watch">
-<meta property="og:description" content="Set your alarm for 7:00. Already stirring at 6:48? Your watch can ring then. Try it in the interactive Wear OS demo.">
+<meta property="og:description" content="Wake during estimated light sleep or at your chosen time. Try the Wear OS alarm simulation.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://faizantabassum.github.io/AdaptiveWake/assets/cover.jpg?v=2">
 <meta property="og:url" content="https://faizantabassum.github.io/AdaptiveWake/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="style.css?v=4">
-<script src="demo.js?v=2" defer></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script src="demo.js?v=7" defer></script>
 </head>
 <body id="top">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -28,31 +28,31 @@
 <div class="sky">
 <header class="wrap">
 <a class="brand" href="#top"><img src="assets/mark.svg" width="36" height="36" alt="">AdaptiveWake</a>
-<nav aria-label="Sections"><a href="#modes">How it works</a><a href="#pulse">Pulse lab</a><a href="#install">Setup</a><a href="#faq">FAQ</a></nav>
+<nav aria-label="Sections"><a href="#modes">How it works</a><a href="#pulse">Sleep data</a><a href="#install">Status</a><a href="#faq">FAQ</a></nav>
 <a href="https://github.com/FaizanTabassum/AdaptiveWake" class="github"><svg><use href="#git"/></svg> GitHub <svg><use href="#arrow"/></svg></a>
 </header>
 <section class="hero wrap" aria-labelledby="hero-title">
 <div class="intro">
 <div class="kicker"><i></i> Wear OS &nbsp; / &nbsp; Early preview</div>
-<h1 id="hero-title">A smart alarm<br> <em>for your watch.</em></h1>
-<p id="intro">Set your alarm for 07:00. If your watch senses you stirring between 06:30 and 07:00, it can ring early. If you stay still, it rings at 07:00.</p>
-<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try"><svg><use href="#down"/></svg>Get the app</a></div>
+<h1 id="hero-title">Wake during<br> <em>light sleep.</em></h1>
+<p id="intro">Your watch uses heart rate patterns to estimate light sleep. Set a wake window and a latest alarm time.</p>
+<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try">Preview status</a></div>
 <small>Runs on your watch &nbsp;·&nbsp; No phone app or account</small>
-<a class="pulse-link" href="#pulse">Can it spot light sleep? Explore Pulse lab ↓</a>
+<a class="pulse-link" href="#pulse">How sleep estimates work ↓</a>
 </div>
 <div class="stage" id="demo" aria-label="Interactive watch simulation">
 <div class="product">
 <img src="assets/case.webp?v=2" alt="" class="case" width="1064" height="1624" fetchpriority="high">
 <div class="face">
-<button id="mode" aria-label="Switch alarm mode">Deadline</button>
+<span id="mode">Light sleep</span>
 <button id="clock" aria-label="Change latest time">07:00</button>
 <span id="caption">Tomorrow · 30 min</span>
 <button id="action">Set alarm</button>
 </div>
 </div>
-<div class="tabs" role="group" aria-label="Demo mode">
-<button data-mode="deadline" aria-pressed="true"><svg><use href="#sun"/></svg>Deadline</button>
-<button data-mode="recovery" aria-pressed="false"><svg><use href="#moon"/></svg>Recovery</button>
+<div class="tabs" role="group" aria-label="Simulated night">
+<button data-match="yes" aria-pressed="true">Light sleep</button>
+<button data-match="no" aria-pressed="false">No match</button>
 </div>
 <div class="hint" id="hint" role="status">Interactive demo · Tap the time to edit</div>
 <noscript>The watch simulation needs JavaScript.</noscript>
@@ -61,60 +61,51 @@
 </div>
 <main>
 <section class="wrap section modes" id="modes">
-<div><div class="kicker">Two ways to wake</div><h2>When will<br> <em>it ring?</em></h2>
-<div class="choice"><button data-mode="deadline" aria-pressed="true"><svg><use href="#sun"/></svg>Deadline</button>
-<p><strong>Need to be up by a certain time?</strong> Choose how early the alarm can ring, from 15 to 60 minutes. During that window, your watch looks for wrist movement in two consecutive 30-second periods after it thinks you’ve been asleep.</p></div>
-<div class="choice"><button data-mode="recovery" aria-pressed="false"><svg><use href="#moon"/></svg>Recovery</button>
-<p><strong>Have a flexible morning?</strong> Your watch estimates how long you’ve slept, subtracting time it thinks you were awake. After 8 hours of sleep, it can ring when you stir. It rings at 9 hours of sleep or your latest wake time, whichever comes first.</p></div>
-</div>
+<div class="choice"><div class="kicker">One alarm · Two outcomes</div><h2>When will<br> <em>it ring?</em></h2>
+<h3>During light sleep</h3><p>Choose a window of 15 to 60 minutes. Your watch can ring early when two consecutive 30-second estimates point to light sleep with enough confidence.</p>
+<h3>At your latest time</h3><p>If the signal drops out or the watch can’t find a clear match, your fixed alarm stays scheduled. Turning over in bed won’t trigger it.</p></div>
 <div class="sim">
-<div class="row"><strong id="sampleTitle">Deadline</strong><span>Example night</span></div>
+<div class="row"><strong>Light sleep</strong><span>Example night</span></div>
 <div class="settings"><label>Wake by <input id="latest" type="time" value="07:00" required></label>
 <label id="windowLabel">Window <select id="window"><option value="15">15 min</option><option selected value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
-<span id="goal" hidden>Sleep goal <b>8–9 h</b></span></div>
+</div>
 <div class="timeline" aria-hidden="true"><div class="bars" id="bars"></div><div id="range"></div><div id="marker"></div></div>
-<div class="row times"><span id="first"></span><span>Wrist movement</span><span id="last"></span></div>
+<div class="row times"><span id="first"></span><span>Light sleep score</span><span id="last"></span></div>
 <div class="outcome" aria-live="polite"><span id="sampleTime"></span><div><strong id="reason"></strong><p id="sampleDetails"></p></div></div>
-<label class="check"><input id="still" type="checkbox"> What if I stay still?</label>
+<label class="check"><input id="still" type="checkbox"> Simulate no clear match</label>
 <button class="link" id="preview">Replay this example <svg><use href="#play"/></svg></button>
 </div>
 </section>
 <section id="pulse" class="section wrap choice" aria-labelledby="pulse-title">
 <div>
-<div class="kicker">Pulse lab · v0.6 development preview</div>
-<h2 id="pulse-title">What if you’re in<br> <em>light sleep?</em></h2>
-<p>Could your watch find a gentler moment to wake you? Pulse lab tests that idea while you sleep. It saves a suggested wake time without buzzing. <strong>Only your fixed alarm rings.</strong></p>
-<p>Every 30 seconds, the watch uses your heart rate to estimate whether you’re awake or in light, deep or REM sleep. When the signal is too weak, it marks that time as unknown.</p>
+<div class="kicker">Sleep estimates</div>
+<h2 id="pulse-title">What does your<br> <em>watch sense?</em></h2>
+<p>The watch checks how your heart rate changes over time. Every 30 seconds it estimates whether you’re awake or in light, deep or REM sleep. Poor readings count as unknown.</p>
+<p>These are estimates and can be wrong. The watch uses no accelerometer or microphone.</p>
 </div>
 <div class="sim">
-<div class="row"><strong>Morning report</strong><span>Example</span></div>
-<div class="outcome"><time>06:48</time><div><strong>Light sleep estimated</strong><p>The watch saves this suggestion silently. You keep sleeping.</p></div></div>
-<div class="outcome"><time>07:00</time><div><strong>Alarm rings</strong><p>Your chosen time stays in place even if the watch loses your pulse.</p></div></div>
-<details><summary>What else can I see?</summary><p>Review time in each stage, gaps in the readings and battery use. If your watch reports individual beats, Pulse lab also checks their timing and reports heart rate variability (HRV) from reliable readings. HRV doesn’t affect sleep estimates or alarms.</p></details>
+<div class="row"><strong>Example night</strong><span>Wake by 07:00</span></div>
+<div class="outcome"><time>06:30</time><div><strong>Window opens</strong><p>The watch estimates deep sleep. It waits.</p></div></div>
+<div class="outcome"><time>06:48</time><div><strong>Alarm rings</strong><p>Two light sleep estimates in a row. Dismiss the alarm to cancel the 07:00 backup.</p></div></div>
+<details><summary>What else can I see?</summary><p>Review time in each stage, gaps in the readings and battery use. If your watch reports individual beats, the watch also checks their timing and reports heart rate variability (HRV) from reliable readings. HRV doesn’t affect sleep estimates or alarms.</p></details>
 <details><summary>Compare with Samsung Health</summary><p>Export the night’s summary and compare it offline on a computer with a Samsung Health sleep export. You can see how often the estimates agree and which stage Samsung recorded at 06:48. Neither watch estimate proves when you were in light sleep.</p></details>
 </div>
 </section>
 <section id="install" class="section wrap install">
 <div>
-<div class="kicker">Wear OS 3+ &nbsp; / &nbsp; v0.4.0</div>
-<h2>Install it on<br> <em>your watch.</em></h2>
-<p>This download includes Deadline and Recovery. Pulse lab is still in development. You’ll need a Wear OS 3 or newer watch and a computer for setup. Keep a separate alarm while you test it on your watch.</p>
-<a class="cta download" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.4.0/AdaptiveWake-watch.apk"><svg><use href="#down"/></svg>Download watch APK</a>
-<a class="link" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/tag/v0.4.0">Release notes &amp; checksum <svg><use href="#arrow"/></svg></a>
+<div class="kicker">Wear OS · v0.7 preview</div>
+<h2>Still in<br> <em>testing.</em></h2>
+<p>The sleep-based build has passed simulations. Overnight testing on real watches is still pending. There’s no public download for this build yet.</p>
+<a class="cta" href="#demo">Try the simulation</a>
 </div>
-<ol>
-<li><h3>Pair your watch with a computer</h3><p>Put them on the same Wi-Fi. Enable wireless debugging on the watch and follow <a href="https://developer.android.com/training/wearables/get-started/debug-wifi">Google’s pairing guide</a> with Android Platform Tools.</p></li>
-<li><h3>Install the APK</h3><p>In the download folder, with only your watch connected to ADB, run the command below. Turn wireless debugging off afterwards.</p>
-<code>adb install -r AdaptiveWake-watch.apk</code></li>
-<li><h3>Start with a two-minute test</h3><p>Allow notifications and exact alarms. Tap the time, set Deadline two minutes ahead and leave the screen off. Check the sound, vibration and Dismiss button.</p></li>
-</ol>
+<div class="choice"><h3>Before using a test build</h3><p>Allow heart rate access and alarm notifications. Check the alarm with the screen off and keep a separate backup while testing.</p>
+<h3>Already installed an older version?</h3><p>The website can’t update your watch. Earlier downloads use different alarm rules.</p></div>
 </section>
 <section id="faq" class="section wrap faq">
 <div><div class="kicker">Before bed</div><h2>Good to know.</h2></div>
 <div>
 <details open><summary>Will it ring twice?</summary><p>Dismiss an early alarm and you’re done for the morning. If you sleep through it, your watch will try again at your latest wake time. That alarm is set before tracking starts, so it stays scheduled even if tracking stops.</p></details>
-<details><summary>Does it measure sleep stages?</summary><p>The v0.4.0 download uses wrist motion to estimate sleep and wakefulness. Only the experimental Pulse lab estimates sleep stages. Quiet reading can look like sleep and turning in bed can look like waking. Optional heart rate can help flag lost skin contact.</p></details>
-<details><summary>Where does my data go?</summary><p>The app has no internet permission. It stores sensor records on your watch. Clear the app’s storage or uninstall to remove them. If you export a Pulse lab summary, the copy stays in Downloads until you delete it. The web demo uses invented readings.</p></details>
+<details><summary>Where does my data go?</summary><p>The app has no internet permission. It stores sensor records on your watch. Clear the app’s storage or uninstall to remove them. If you export a sleep summary, the copy stays in Downloads until you delete it. The web demo uses invented readings.</p></details>
 <details><summary>Will it work without my phone?</summary><p>Yes, the alarm runs on the watch after installation. Set a fresh alarm each night. Tracking ends after 12 hours. Battery loss, permissions or force-stopping the app can interrupt delivery.</p></details>
 </div>
 </section>
