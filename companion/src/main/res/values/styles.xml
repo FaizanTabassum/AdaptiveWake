@@ -1,0 +1,8 @@
+<resources>
+    <style name="PhoneTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#07080C</item>
+        <item name="android:colorAccent">#ACBCFF</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -18,11 +18,11 @@ enum class Phase { IDLE, STARTING, RECORDING, STOPPING }
 data class Status(
     val phase: Phase = Phase.IDLE,
     val startNs: Long = 0,
-    val motion: Long = 0,
     val heart: Long = 0,
     val pulse: Int? = null,
     val pulseNs: Long = 0,
     val heartEnabled: Boolean = false,
+    val beatStatus: String = "",
     val estimate: String = "",
     val marked: Int = 0,
     val message: String = ""
@@ -33,6 +33,17 @@ class RecorderService : Service(), SensorEventListener2 {
         private const val CHANNEL = "recordings"
         const val PLAN_ID = "plan_id"
         private var instance: RecorderService? = null
+        fun awake(entry: Entry, now: Long): Boolean {
+            val service = instance ?: return false
+            if (service.plan?.id != entry.token || status.phase != Phase.RECORDING) return false
+            return service.checking?.takeIf { it.since == entry.session.since }?.ready(now) == true
+        }
+        fun verify(entry: Entry) {
+            val service = instance ?: return
+            service.worker.post {
+                if (service.plan?.id == entry.token) service.observe(entry)
+            }
+        }
         fun end(reason: String) {
             instance?.let { service -> service.worker.post { service.requestStop(reason) } }
         }
@@ -41,6 +52,9 @@ class RecorderService : Service(), SensorEventListener2 {
         private const val LIMIT_NS = SleepEstimator.LIMIT_MS * 1_000_000L
         @Volatile var status = Status()
             private set
+
+        fun summarySource(context: Context): File? = context.getSharedPreferences("recorder", MODE_PRIVATE)
+            .getString("pulseFile", null)?.let { File(context.filesDir, "sessions/$it") }
 
         fun lastResult(context: Context): String = context.getSharedPreferences("recorder", MODE_PRIVATE)
             .getString("last", "").orEmpty()
@@ -52,7 +66,32 @@ class RecorderService : Service(), SensorEventListener2 {
     private val main = Handler(Looper.getMainLooper())
     private var started = false
     private var plan: WakePlan? = null
+    @Volatile private var checking: WakeCheck? = null
+    private var accelerometer: Sensor? = null
+    private var checkLock: PowerManager.WakeLock? = null
+    private fun releaseCheck() {
+        checkLock?.let { if (it.isHeld) runCatching { it.release() } }
+        checkLock = null
+        checking = null
+    }
+    private fun observe(entry: Entry) {
+        accelerometer?.let { sensors.unregisterListener(this,it) }
+        accelerometer = null
+        releaseCheck()
+        if (entry.session.step != Step.CHECKING || stopReason != null || log == null) return
+        val remaining = entry.due - System.currentTimeMillis()
+        if (remaining <= 0) return
+        checkLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AdaptiveWake:check")
+            .apply { acquire(minOf(CHECK_MS, remaining) + 2000) }
+        checking = WakeCheck(entry.session.since)
+        // Only register the accelerometer during a post-dismiss check. Never log raw movement.
+        val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        if (runCatching { sensors.registerListener(this,sensor,100_000,1_000_000,worker) }.getOrDefault(false))
+            accelerometer = sensor
+    }
     private var earlyQueued = false
+    private var sessionFile: String? = null
 
     // Only the worker thread accesses the active file, registrations and flush state.
     private var log: SessionLog? = null
@@ -88,7 +127,12 @@ class RecorderService : Service(), SensorEventListener2 {
             } else stopSelf(startId)
         } else if (!started) {
             try {
-                plan = Alarms.current(this)?.takeIf { it.id == intent?.getStringExtra(PLAN_ID) }
+                val id = intent?.getStringExtra(PLAN_ID)
+                plan = Alarms.current(this)?.takeIf { it.id == id }
+                if (id != null && plan == null) {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 startForeground(1, notification())
                 started = true
                 status = Status(Phase.STARTING)
@@ -124,28 +168,47 @@ class RecorderService : Service(), SensorEventListener2 {
 
     private fun begin() {
         try {
+            val allowed = checkSelfPermission(pulsePermission) == PackageManager.PERMISSION_GRANTED
+            if (!allowed) {
+                finish("Sleep tracking needs heart rate access")
+                return
+            }
+            val model = assets.open("pulse-v1.txt").bufferedReader().use { PulseModel(it) }
+            val window = plan?.takeIf { it.mode == WakeMode.PULSE }?.let { StageWindow(it.id, it.latestMs, it.windowMinutes) }
             val dir = File(filesDir, "sessions")
             dir.mkdirs()
             val epoch = System.currentTimeMillis()
             startNs = SystemClock.elapsedRealtimeNanos()
             val file = File.createTempFile("night-$epoch-", ".csv", dir)
+            sessionFile = file.name
             val writer = file.bufferedWriter()
             try {
-                log = SessionLog(writer, startNs, epoch, battery())
+                log = SessionLog(writer, startNs, epoch, battery(), model, window).apply {
+                    onStage = { end, prediction ->
+                        checking?.prediction(end, prediction?.stage == PulseStage.AWAKE, prediction?.score ?: 0.0)
+                    }
+                }
             } catch (e: Exception) {
                 writer.close()
                 throw e
             }
             plan?.let { log?.sensor("Alarm ${it.mode.name} latest_ms=${it.latestMs} window_min=${it.windowMinutes}") }
             remember("Previous session interrupted")
-            if (!listen(Sensor.TYPE_ACCELEROMETER, "Motion", 200_000)) {
-                finish("Motion unavailable")
+            val pulse = listen(Sensor.TYPE_HEART_RATE, "Heart", 1_000_000)
+            if (!pulse) {
+                finish("Heart sensor unavailable")
                 return
             }
-            val allowed = checkSelfPermission(pulsePermission) == PackageManager.PERMISSION_GRANTED
-            val pulse = allowed && listen(Sensor.TYPE_HEART_RATE, "Heart", 1_000_000)
-            if (!allowed) log?.sensor("Heart permission off")
-            status = Status(phase = Phase.RECORDING, startNs = startNs, heartEnabled = pulse)
+            val peaks = try {
+                listen(Sensor.TYPE_HEART_BEAT, "Beat", 0)
+            } catch (_: RuntimeException) {
+                log?.sensor("Beat registration failed")
+                false
+            }
+            if (peaks) log?.enableBeats()
+            status = Status(phase = Phase.RECORDING, startNs = startNs, heartEnabled = pulse,
+                beatStatus = log?.beatStatus.orEmpty())
+            main.post { Alarms.book(this).next?.let { verify(it) } }
             worker.postDelayed({ requestStop("12 hour limit") }, LIMIT_NS / 1_000_000)
         } catch (_: IOException) {
             finish("Storage error")
@@ -160,7 +223,7 @@ class RecorderService : Service(), SensorEventListener2 {
             .distinct().sortedByDescending { it.isWakeUpSensor && it.fifoMaxEventCount > 0 }
         for (sensor in options) {
             val ok = try {
-                sensors.registerListener(this, sensor, periodUs, 30_000_000, worker)
+                sensors.registerListener(this, sensor, periodUs, 15_000_000, worker)
             } catch (_: SecurityException) { false }
             if (ok) {
                 registered.add(sensor)
@@ -177,24 +240,32 @@ class RecorderService : Service(), SensorEventListener2 {
         val now = SystemClock.elapsedRealtimeNanos()
         try {
             val v = event.values
+            if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                val at = System.currentTimeMillis() - (now - event.timestamp) / 1_000_000
+                checking?.motion(at,v[0],v[1],v[2])
+                return
+            }
             when (event.sensor.type) {
-                Sensor.TYPE_ACCELEROMETER -> active.motion(event.timestamp, v[0], v[1], v[2], event.accuracy)
-                Sensor.TYPE_HEART_RATE -> active.pulse(event.timestamp, v[0], event.accuracy)
+                Sensor.TYPE_HEART_RATE -> {
+                    active.pulse(event.timestamp, v[0], event.accuracy, now)
+                    if (active.lastPulse == null) checking?.lostContact()
+                }
+                Sensor.TYPE_HEART_BEAT -> active.beat(event.timestamp, v[0], now)
             }
             active.checkpoint(now, ::battery)
-            if (now - lastUpdate >= 500_000_000L) {
-                status = status.copy(motion = active.motionCount, heart = active.validPulseCount,
-                    pulse = active.lastPulse, pulseNs = active.pulseTimeNs, estimate = active.live(now))
+            if (now - lastUpdate >= 500_000_000L || event.sensor.type == Sensor.TYPE_HEART_RATE) {
+                status = status.copy(heart = active.validPulseCount,
+                    pulse = active.lastPulse, pulseNs = active.pulseTimeNs, estimate = active.live(now),
+                    beatStatus = active.beatStatus)
                 val armed = plan
-                if (armed != null && !earlyQueued && stopReason == null) {
-                    val reason = armed.decide(System.currentTimeMillis(), active.liveEstimate,
-                        active.freshMovement(now))
-                    if (reason != null && reason != Trigger.FIXED) {
-                        earlyQueued = true
-                        main.post {
-                            if (instance === this && status.phase == Phase.RECORDING) {
-                                Alarms.early(this, armed, reason)
-                            }
+                val request = active.lightRequest
+                if (armed != null && request != null && !earlyQueued && stopReason == null) {
+                    earlyQueued = true
+                    main.post {
+                        val window = StageWindow(armed.id, armed.latestMs, armed.windowMinutes)
+                        if (instance === this && status.phase == Phase.RECORDING &&
+                            window.accepts(request, System.currentTimeMillis())) {
+                            Alarms.lightSleep(this, armed)
                         }
                     }
                 }
@@ -223,23 +294,28 @@ class RecorderService : Service(), SensorEventListener2 {
         if (pendingFlush.remove(sensor) && pendingFlush.isEmpty()) finish(reason)
     }
 
-    private fun remember(message: String) {
-        getSharedPreferences("recorder", MODE_PRIVATE).edit().putString("last", message).apply()
+    private fun remember(message: String, pulseFile: String? = null) {
+        getSharedPreferences("recorder", MODE_PRIVATE).edit().putString("last", message)
+            .putString("pulseFile", pulseFile).apply()
     }
 
     private fun finish(reason: String) {
+        releaseCheck()
         sensors.unregisterListener(this)
         val active = log
         log = null
         var message = reason
+        var summaryFile: String? = null
         if (active != null) {
             try {
-                message = active.use { it.finish(SystemClock.elapsedRealtimeNanos(), battery(), reason) }
+                val now = SystemClock.elapsedRealtimeNanos()
+                message = active.use { it.finish(now, battery(), reason) }
+                if (now - startNs >= WINDOW_MS * 1_000_000L) summaryFile = sessionFile
             } catch (_: IOException) {
                 message = "Storage error. Log incomplete."
             }
         }
-        remember(message)
+        remember(message, summaryFile)
         main.post {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

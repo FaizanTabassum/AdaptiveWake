@@ -1,8 +1,9 @@
 <resources>
+    <bool name="stage_alarm">false</bool>
     <style name="WatchTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#000000</item>
         <item name="android:windowFullscreen">true</item>
-        <item name="android:colorAccent">#FFB287</item>
+        <item name="android:colorAccent">#ADBFFF</item>
         <item name="android:fontFamily">sans-serif</item>
     </style>
 </resources>

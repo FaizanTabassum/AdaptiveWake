@@ -1,6 +1,6 @@
 // Simulated readings only. This page never schedules an alarm.
 const $ = id => document.getElementById(id)
-let latestTime = "07:00", state = "idle", timer
+let latestTime = "07:00", state = "idle", timer, retries = 0
 function clock(minutes) {
   const t = (minutes + 1440) % 1440
   return [Math.floor(t / 60), t % 60].map(v => String(v).padStart(2, "0")).join(":")
@@ -26,6 +26,29 @@ function render() {
   $("action").textContent = ring ? "Dismiss" : set ? "Skip ahead" : "Set alarm"
   $("hint").textContent = ring ? (match ? "Demo · " + (latest - wake) + " min early" : "Demo · Fixed alarm") :
     set ? "Demo · Checking sleep from " + clock(begin) : "Interactive demo · Tap the time to edit"
+  if (ring && retries) {
+    $("mode").textContent = "Ring " + (retries + 1)
+    $("clock").textContent = clock(wake + 3 * retries)
+    $("caption").textContent = "Max sound + vibration"
+    $("hint").textContent = "Demo · Dismiss to start another check"
+  }
+  if (state === "checking") {
+    $("mode").textContent = "Wake check"
+    $("clock").textContent = "3 min"
+    $("caption").textContent = "Pulse + movement"
+    $("action").textContent = "I’m awake"
+    $("hint").textContent = "Demo · Wait 4 seconds to simulate a failed check"
+  }
+  if (state === "done") {
+    $("mode").textContent = "You’re up"
+    $("caption").textContent = "Next alarm · Tomorrow"
+    $("action").textContent = "Replay"
+    $("hint").textContent = "Demo · " + (retries+1) + (retries ? " rings" : " ring") + " · Alarm repeats daily"
+  }
+  $("mobileTarget").textContent = latestTime
+  $("phoneWindow").textContent = length + " min"
+  $("phoneFirst").textContent = "First ring " + clock(wake)
+  $("phoneWake").textContent = clock(wake + 3)
   $("latest").value = latestTime
   $("sampleTime").textContent = clock(wake)
   $("reason").textContent = match ? "Likely light sleep" : "Fixed alarm"
@@ -47,11 +70,13 @@ function render() {
 }
 function reset() {
   clearTimeout(timer)
+  retries = 0
   state = "idle"
   render()
 }
 function play() {
   clearTimeout(timer)
+  retries = 0
   state = "set"
   render()
   timer = setTimeout(() => { state = "ring"; render() }, 3500)
@@ -61,12 +86,22 @@ function preview() {
   play()
 }
 $("action").onclick = () => {
-  if (state === "idle") return play()
-  if (state === "ring") return reset()
+  if (state === "idle" || state === "done") return play()
   clearTimeout(timer)
-  state = "ring"
+  if (state === "ring") {
+    state = "checking"
+    timer = setTimeout(() => { retries++; state = "ring"; render() }, 4000)
+  } else state = state === "checking" ? "done" : "ring"
   render()
 }
+function phoneTab(report) {
+  $("phoneAlarms").hidden = report
+  $("phoneReport").hidden = !report
+  $("alarmsTab").setAttribute("aria-pressed",!report)
+  $("reportTab").setAttribute("aria-pressed",report)
+}
+$("alarmsTab").onclick = () => phoneTab(false)
+$("reportTab").onclick = () => phoneTab(true)
 document.querySelectorAll("[data-match]").forEach(button => button.onclick = () => {
   $("still").checked = button.dataset.match === "no"
   reset()

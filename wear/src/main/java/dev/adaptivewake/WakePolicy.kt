@@ -4,9 +4,13 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class WakeMode(val label: String) { DEADLINE("Deadline"), RECOVERY("Recovery") }
+enum class WakeMode(val label: String) {
+    // Preserve old plan names for fixed alarms already armed during an upgrade.
+    DEADLINE("Fixed alarm"), RECOVERY("Fixed alarm"), LIGHT("Phone sleep"), PULSE("Light sleep")
+}
 enum class Trigger(val label: String) {
-    MOVEMENT("Waking movement"), RECOVERED("9h estimated sleep"), FIXED("Latest wake time")
+    MOVEMENT("Waking movement"), RECOVERED("9h estimated sleep"), FIXED("Latest wake time"),
+    LIGHT("Likely light sleep")
 }
 
 /** A single night. The fixed instant is resolved once when the user arms the alarm. */
@@ -16,27 +20,13 @@ data class WakePlan(
     val latestMs: Long,
     val windowMinutes: Int
 ) {
-    fun decide(nowMs: Long, estimate: SleepEstimate?, fresh: Boolean): Trigger? {
-        if (nowMs >= latestMs) return Trigger.FIXED
-        if (estimate == null) return null
-        when (mode) {
-            WakeMode.DEADLINE -> if (latestMs - nowMs > windowMinutes * 60_000L) return null
-            WakeMode.RECOVERY -> {
-                if (estimate.sleepMs >= 9 * HOUR_MS) return Trigger.RECOVERED
-                if (estimate.sleepMs < 8 * HOUR_MS) return null
-            }
-        }
-        // Two consecutive active windows directly following sleep, never a gap or a single turn.
-        val states = estimate.windows
-        val n = states.size
-        if (!fresh || n < 3 || states[n - 3] != SleepState.ASLEEP ||
-            states[n - 2] != SleepState.AWAKE || states[n - 1] != SleepState.AWAKE) return null
-        return Trigger.MOVEMENT
-    }
-
     fun accepts(token: String?, nowMs: Long, trigger: Trigger): Boolean =
         id == token && nowMs <= latestMs + RING_MS &&
-            (trigger != Trigger.FIXED || nowMs >= latestMs)
+            when (trigger) {
+                Trigger.FIXED -> nowMs >= latestMs
+                Trigger.LIGHT -> mode in setOf(WakeMode.LIGHT, WakeMode.PULSE) && nowMs in latestMs - windowMinutes * 60_000L until latestMs
+                else -> false
+            }
 
     // Never silently drop the backup when an early alarm times out unacknowledged.
     fun keepAfterTimeout(nowMs: Long): Boolean = nowMs < latestMs

@@ -13,8 +13,8 @@
 <meta property="og:url" content="https://faizantabassum.github.io/AdaptiveWake/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="style.css?v=7">
-<script src="demo.js?v=7" defer></script>
+<link rel="stylesheet" href="style.css?v=8">
+<script src="demo.js?v=8" defer></script>
 </head>
 <body id="top">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -28,16 +28,16 @@
 <div class="sky">
 <header class="wrap">
 <a class="brand" href="#top"><img src="assets/mark.svg" width="36" height="36" alt="">AdaptiveWake</a>
-<nav aria-label="Sections"><a href="#modes">How it works</a><a href="#pulse">Sleep data</a><a href="#install">Status</a><a href="#faq">FAQ</a></nav>
+<nav aria-label="Sections"><a href="#modes">How it works</a><a href="#phone">Phone</a><a href="#install">Download</a><a href="#faq">FAQ</a></nav>
 <a href="https://github.com/FaizanTabassum/AdaptiveWake" class="github"><svg><use href="#git"/></svg> GitHub <svg><use href="#arrow"/></svg></a>
 </header>
 <section class="hero wrap" aria-labelledby="hero-title">
 <div class="intro">
-<div class="kicker"><i></i> Wear OS &nbsp; / &nbsp; Early preview</div>
+<div class="kicker"><i></i> Wear OS + Android &nbsp; / &nbsp; v0.8</div>
 <h1 id="hero-title">Wake during<br> <em>light sleep.</em></h1>
 <p id="intro">Your watch uses heart rate patterns to estimate light sleep. Set a wake window and a latest alarm time.</p>
-<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try">Preview status</a></div>
-<small>Runs on your watch &nbsp;·&nbsp; No phone app or account</small>
+<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try">Get the apps</a></div>
+<small>Recurring alarms &nbsp;·&nbsp; Optional Android companion</small>
 <a class="pulse-link" href="#pulse">How sleep estimates work ↓</a>
 </div>
 <div class="stage" id="demo" aria-label="Interactive watch simulation">
@@ -81,32 +81,66 @@
 <div class="kicker">Sleep estimates</div>
 <h2 id="pulse-title">What does your<br> <em>watch sense?</em></h2>
 <p>The watch checks how your heart rate changes over time. Every 30 seconds it estimates whether you’re awake or in light, deep or REM sleep. Poor readings count as unknown.</p>
-<p>These are estimates and can be wrong. The watch uses no accelerometer or microphone.</p>
+<p>Sleep estimates can be wrong. Only after you tap Dismiss does the watch check for sustained wrist movement alongside awake estimates. It never uses the microphone.</p>
 </div>
 <div class="sim">
 <div class="row"><strong>Example night</strong><span>Wake by 07:00</span></div>
 <div class="outcome"><time>06:30</time><div><strong>Window opens</strong><p>The watch estimates deep sleep. It waits.</p></div></div>
-<div class="outcome"><time>06:48</time><div><strong>Alarm rings</strong><p>Two light sleep estimates in a row. Dismiss the alarm to cancel the 07:00 backup.</p></div></div>
+<div class="outcome"><time>06:48</time><div><strong>Alarm rings</strong><p>Two light sleep estimates in a row. Tap Dismiss to start the wake check.</p></div></div>
+<div class="outcome"><time>06:51</time><div><strong>Still asleep?</strong><p>If pulse or movement is inconclusive, it rings again at maximum sound and vibration. Tap I’m awake to finish.</p></div></div>
 <details><summary>What else can I see?</summary><p>Review time in each stage, gaps in the readings and battery use. If your watch reports individual beats, the watch also checks their timing and reports heart rate variability (HRV) from reliable readings. HRV doesn’t affect sleep estimates or alarms.</p></details>
 <details><summary>Compare with Samsung Health</summary><p>Export the night’s summary and compare it offline on a computer with a Samsung Health sleep export. You can see how often the estimates agree and which stage Samsung recorded at 06:48. Neither watch estimate proves when you were in light sleep.</p></details>
 </div>
 </section>
+<section id="phone" class="section wrap">
+<div class="choice">
+<div class="kicker">Android companion</div>
+<h2>Set the week.<br><em>See the morning.</em></h2>
+<p>Give each alarm a name, pick your days and set a snooze length. Your watch confirms the change and keeps ringing on schedule even when your phone is away.</p>
+<h3>How long did it take?</h3>
+<p>See the first ring, every snooze count and the time you confirmed you were up. The last seven alarms show your average time to wake. Automatic checks are marked as estimates.</p>
+<a class="try" href="#install">Get both apps <svg><use href="#down"/></svg></a>
+</div>
+<div class="handset" aria-label="Example phone screens">
+<div class="phone-top"><span>AdaptiveWake</span><span>Example</span></div>
+<div id="phoneAlarms" hidden>
+<h3>Alarms</h3>
+<div class="panel blue"><small>NEXT ALARM</small><strong id="mobileTarget">07:00</strong><span>Morning · Weekdays</span></div>
+<div class="panel"><b>Repeat</b><div class="days"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i></div><div class="phone-line"><span>Wake window</span><span id="phoneWindow">30 min</span></div><div class="phone-line"><span>Snooze</span><span>5 min</span></div></div>
+</div>
+<div id="phoneReport">
+<h3>Mornings</h3>
+<div class="panel blue"><small>AVERAGE TIME TO WAKE</small><strong>3m 12s</strong>
+<div class="trend" aria-label="Example time to wake for seven alarms"><i style="height:25%"></i><i style="height:80%"></i><i style="height:32%"></i><i style="height:41%"></i><i style="height:88%"></i><i style="height:23%"></i><i style="height:51%"></i></div>
+<span>5 of 7 finished after one ring</span></div>
+<div class="panel"><div class="phone-line"><strong id="phoneWake">06:51</strong><span>Estimated</span></div>
+<b>3 min to wake</b><div class="phone-line"><span id="phoneFirst">First ring 06:48</span><span>0 snoozes</span></div></div>
+</div>
+<div class="phone-tabs"><button id="alarmsTab" aria-pressed="false">Alarms</button><button id="reportTab" aria-pressed="true">Mornings</button></div>
+</div>
+</section>
 <section id="install" class="section wrap install">
 <div>
-<div class="kicker">Wear OS · v0.7 preview</div>
-<h2>Still in<br> <em>testing.</em></h2>
-<p>The sleep-based build has passed simulations. Overnight testing on real watches is still pending. There’s no public download for this build yet.</p>
-<a class="cta" href="#demo">Try the simulation</a>
+<div class="kicker">v0.8.0 · Test release</div>
+<h2>Ready for<br> <em>tomorrow?</em></h2>
+<p>Start with the watch. Add the phone companion if you’d like to manage alarms and review mornings on a larger screen.</p>
+<div class="download-row">
+<a class="cta" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.8.0/AdaptiveWake-watch.apk"><svg><use href="#down"/></svg> Watch APK</a>
+<a class="cta" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.8.0/AdaptiveWake-phone.apk"><svg><use href="#down"/></svg> Phone APK</a>
 </div>
-<div class="choice"><h3>Before using a test build</h3><p>Allow heart rate access and alarm notifications. Check the alarm with the screen off and keep a separate backup while testing.</p>
-<h3>Already installed an older version?</h3><p>The website can’t update your watch. Earlier downloads use different alarm rules.</p></div>
+<a class="link" href="https://github.com/FaizanTabassum/AdaptiveWake/releases/download/v0.8.0/AdaptiveWake-Mac.zip">Mac watch installer ↓</a>
+</div>
+<div class="choice"><h3>On your watch</h3><p>Install the watch APK with ADB, or use the Mac installer with Android Platform Tools. Open AdaptiveWake and allow alarm notifications and heart rate. Select Auto tracking to request background access where supported.</p>
+<h3>On your Android phone</h3><p>Install the phone APK on your paired phone. Open it and tap Refresh. Save an alarm and look for the watch confirmation.</p>
+<h3>Try it while awake</h3><p>Check the sound, vibration and wake check with the screen off. Device settings may limit volume. Reliability on real watches is still being tested. Keep an independent backup.</p>
+<a class="link" href="https://github.com/FaizanTabassum/AdaptiveWake/blob/main/DEVELOPMENT.md">Full setup guide ↗</a></div>
 </section>
 <section id="faq" class="section wrap faq">
 <div><div class="kicker">Before bed</div><h2>Good to know.</h2></div>
 <div>
-<details open><summary>Will it ring twice?</summary><p>Dismiss an early alarm and you’re done for the morning. If you sleep through it, your watch will try again at your latest wake time. That alarm is set before tracking starts, so it stays scheduled even if tracking stops.</p></details>
-<details><summary>Where does my data go?</summary><p>The app has no internet permission. It stores sensor records on your watch. Clear the app’s storage or uninstall to remove them. If you export a sleep summary, the copy stays in Downloads until you delete it. The web demo uses invented readings.</p></details>
-<details><summary>Will it work without my phone?</summary><p>Yes, the alarm runs on the watch after installation. Set a fresh alarm each night. Tracking ends after 12 hours. Battery loss, permissions or force-stopping the app can interrupt delivery.</p></details>
+<details open><summary>Why did it ring again?</summary><p>Dismiss pauses the sound for a three-minute check. If the watch can’t see both sustained movement and awake heart rate estimates, it tries again. An earlier fixed deadline can interrupt the check or snooze. Tap I’m awake to finish today’s alarm and keep the next one.</p></details>
+<details><summary>What gets shared?</summary><p>Raw heart rate logs stay on the watch. The paired apps exchange schedules and up to 30 morning reports through the Wear OS Data Layer. Movement is checked in memory. Neither app needs a separate account. The examples on this page are simulated.</p></details>
+<details><summary>Will it work without my phone?</summary><p>Yes. Choose Once, Every day, Weekdays, Weekends or custom days. The watch schedules the alarms. Background sleep tracking depends on permissions and sensor support. You can also tap Track now before bed. A dead battery or force-stopping the app can prevent delivery.</p></details>
 </div>
 </section>
 </main>
