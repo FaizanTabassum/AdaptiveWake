@@ -6,15 +6,16 @@
 <title>AdaptiveWake — Smart alarm for Wear OS watches</title>
 <meta name="description" content="AdaptiveWake uses heart rate patterns on a Wear OS watch to estimate light sleep and choose when to wake you. Try the simulated alarm.">
 <meta name="theme-color" content="#080910">
-<meta property="og:title" content="AdaptiveWake · A smart alarm for your watch">
-<meta property="og:description" content="Wake during estimated light sleep or at your chosen time. Try the Wear OS alarm simulation.">
+<meta property="og:title" content="AdaptiveWake · Recurring alarms for your watch">
+<meta property="og:description" content="Set repeating alarms, try the wake check and see your morning report on Android.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://faizantabassum.github.io/AdaptiveWake/assets/cover.jpg?v=2">
+<meta property="og:image" content="https://faizantabassum.github.io/AdaptiveWake/assets/cover.jpg?v=9">
+<meta property="og:image:alt" content="AdaptiveWake on Wear OS showing a daily 07:00 alarm and the Add alarm button.">
 <meta property="og:url" content="https://faizantabassum.github.io/AdaptiveWake/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="demo.js?v=8" defer></script>
+<link rel="stylesheet" href="style.css?v=9">
+<script src="demo.js?v=9" defer></script>
 </head>
 <body id="top">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -22,8 +23,6 @@
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12Z" fill="currentColor" stroke-width="1"/></symbol>
-<symbol id="sun" viewBox="0 0 24 24"><path d="M2 14h20M5 14a7 7 0 0 1 14 0M5 18h14M9 22h6M12 1v2M2 5l1 1M22 5l-1 1"/></symbol>
-<symbol id="moon" viewBox="0 0 24 24"><path d="M10 2a10 10 0 1 0 12 12A9 9 0 0 1 10 2Z"/><path d="M18 2v6m-3-3h6"/></symbol>
 </svg>
 <div class="sky">
 <header class="wrap">
@@ -35,37 +34,90 @@
 <div class="intro">
 <div class="kicker"><i></i> Wear OS + Android &nbsp; / &nbsp; v0.8</div>
 <h1 id="hero-title">Wake during<br> <em>light sleep.</em></h1>
-<p id="intro">Your watch uses heart rate patterns to estimate light sleep. Set a wake window and a latest alarm time.</p>
-<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>See how it works</button><a href="#install" class="try">Get the apps</a></div>
-<small>Recurring alarms &nbsp;·&nbsp; Optional Android companion</small>
+<p id="intro">Set the days and the latest time you want to wake. Your watch looks for light sleep, then checks you’re up after you dismiss the alarm.</p>
+<div class="actions"><button class="cta" id="try"><svg><use href="#play"/></svg>Try the alarm</button><a href="#install" class="try">Get the apps</a></div>
+<small>Runs on your watch &nbsp;·&nbsp; Phone optional</small>
 <a class="pulse-link" href="#pulse">How sleep estimates work ↓</a>
 </div>
 <div class="stage" id="demo" aria-label="Interactive watch simulation">
 <div class="product">
 <img src="assets/case.webp?v=2" alt="" class="case" width="1064" height="1624" fetchpriority="high">
-<div class="face">
-<span id="mode">Light sleep</span>
-<button id="clock" aria-label="Change latest time">07:00</button>
-<span id="caption">Tomorrow · 30 min</span>
-<button id="action">Set alarm</button>
+<div class="face" id="watchFace">
+  <div class="screen" id="home">
+    <div class="watch-heading">Alarms</div>
+    <div class="watch-note" id="nextAlarm"></div>
+    <button class="digits" id="emptyTime" aria-label="Create a 07:00 alarm" hidden>07:00</button>
+    <div class="watch-note" id="emptyHint" hidden>Choose your wake time</div>
+    <div id="firstAlarm"></div>
+    <button class="pill primary" id="addAlarm">＋ Add alarm</button>
+    <div id="moreAlarms"></div>
+    <div id="tracking"><div class="watch-heading">Light sleep</div><div class="watch-note" id="wakeRange"></div></div>
+    <div id="previousWake" hidden><div class="watch-heading">Last wake</div><div class="watch-note" id="lastWake"></div></div>
+  </div>
+  <div class="screen" id="editor" hidden>
+    <div class="watch-heading">Wake by</div>
+    <button class="digits" id="editTime" aria-label="Change wake time"></button>
+    <button class="pill" id="editDays"></button>
+    <button class="pill primary" id="saveAlarm">Save alarm</button>
+    <button class="pill" id="editWindow"></button>
+    <button class="pill" id="editSnooze"></button>
+    <button class="pill" id="cancelEdit">Cancel</button>
+    <button class="pill remove" id="removeAlarm">Delete alarm</button>
+  </div>
+  <div class="screen" id="repeats" hidden>
+    <div class="watch-heading">Repeat</div>
+    <button class="pill mint" id="daysDone">Done</button>
+    <div id="presets"></div>
+    <div class="watch-heading">Custom days</div>
+    <div id="dayChoices"></div>
+    <button class="pill mint" id="customDone">Done</button>
+  </div>
+  <div class="screen" id="picker" hidden>
+    <div class="watch-heading" id="pickerTitle">Wake by · 24h</div>
+    <div class="wheels">
+      <button class="wheel" id="hour" role="spinbutton" aria-label="Hour" aria-valuemin="0" aria-valuemax="23"><small>HOUR</small><b id="hourValue"></b></button>
+      <span id="colon">:</span>
+      <button class="wheel" id="minute" role="spinbutton" aria-label="Minute" aria-valuemin="0" aria-valuemax="59"><small>MIN</small><b id="minuteValue"></b></button>
+      <button class="wheel" id="minutes" role="spinbutton" aria-label="Window minutes" aria-valuemin="15" aria-valuemax="60" hidden><small>MINUTES</small><b id="minutesValue"></b></button>
+    </div>
+    <div id="pickerHint">Scroll or swipe</div>
+    <button class="pill primary" id="acceptField">Next</button>
+  </div>
+  <div class="screen" id="morning" hidden>
+    <div class="watch-heading" id="ringHeading">Wake up</div>
+    <div class="digits" id="ringTime"></div>
+    <div id="ringActions">
+      <button class="pill primary" id="dismiss">Dismiss</button>
+      <button class="pill" id="snooze"></button>
+      <div id="ringReason"></div>
+    </div>
+    <div id="checkHint" hidden>Checking pulse + motion</div>
+    <button class="pill mint" id="awake">I’m awake</button>
+  </div>
 </div>
 </div>
-<div class="tabs" role="group" aria-label="Simulated night">
-<button data-match="yes" aria-pressed="true">Light sleep</button>
-<button data-match="no" aria-pressed="false">No match</button>
+<div class="tabs" role="group" aria-label="Explore watch screens">
+<button id="homeTab" aria-pressed="true">Alarms</button>
+<button id="pickerTab" aria-pressed="false">Set time</button>
+<button id="ringTab" aria-pressed="false">Wake up</button>
 </div>
-<div class="hint" id="hint" role="status">Interactive demo · Tap the time to edit</div>
+<div class="bezel" id="bezel" hidden>
+<button id="less" aria-label="Decrease selected value">−</button>
+<span>Turn the bezel</span>
+<button id="more" aria-label="Increase selected value">+</button>
+</div>
+<div class="hint" id="hint" role="status">Interactive demo · Tap the alarm to edit</div>
 <noscript>The watch simulation needs JavaScript.</noscript>
 </div>
 </section>
 </div>
 <main>
 <section class="wrap section modes" id="modes">
-<div class="choice"><div class="kicker">One alarm · Two outcomes</div><h2>When will<br> <em>it ring?</em></h2>
+<div class="choice"><div class="kicker">Wake window</div><h2>When will<br> <em>it ring?</em></h2>
 <h3>During light sleep</h3><p>Choose a window of 15 to 60 minutes. Your watch can ring early when two consecutive 30-second estimates point to light sleep with enough confidence.</p>
 <h3>At your latest time</h3><p>If the signal drops out or the watch can’t find a clear match, your fixed alarm stays scheduled. Turning over in bed won’t trigger it.</p></div>
 <div class="sim">
-<div class="row"><strong>Light sleep</strong><span>Example night</span></div>
+<div class="row"><strong>Light sleep</strong><span>Watch demo</span></div>
 <div class="settings"><label>Wake by <input id="latest" type="time" value="07:00" required></label>
 <label id="windowLabel">Window <select id="window"><option value="15">15 min</option><option selected value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
 </div>
@@ -73,7 +125,7 @@
 <div class="row times"><span id="first"></span><span>Light sleep score</span><span id="last"></span></div>
 <div class="outcome" aria-live="polite"><span id="sampleTime"></span><div><strong id="reason"></strong><p id="sampleDetails"></p></div></div>
 <label class="check"><input id="still" type="checkbox"> Simulate no clear match</label>
-<button class="link" id="preview">Replay this example <svg><use href="#play"/></svg></button>
+<button class="link" id="preview">Try this alarm <svg><use href="#play"/></svg></button>
 </div>
 </section>
 <section id="pulse" class="section wrap choice" aria-labelledby="pulse-title">
@@ -87,7 +139,7 @@
 <div class="row"><strong>Example night</strong><span>Wake by 07:00</span></div>
 <div class="outcome"><time>06:30</time><div><strong>Window opens</strong><p>The watch estimates deep sleep. It waits.</p></div></div>
 <div class="outcome"><time>06:48</time><div><strong>Alarm rings</strong><p>Two light sleep estimates in a row. Tap Dismiss to start the wake check.</p></div></div>
-<div class="outcome"><time>06:51</time><div><strong>Still asleep?</strong><p>If pulse or movement is inconclusive, it rings again at maximum sound and vibration. Tap I’m awake to finish.</p></div></div>
+<div class="outcome"><time>06:51</time><div><strong>Still asleep?</strong><p>If pulse or movement is inconclusive, it rings again at maximum sound and vibration. Tap “I’m awake” to finish.</p></div></div>
 <details><summary>What else can I see?</summary><p>Review time in each stage, gaps in the readings and battery use. If your watch reports individual beats, the watch also checks their timing and reports heart rate variability (HRV) from reliable readings. HRV doesn’t affect sleep estimates or alarms.</p></details>
 <details><summary>Compare with Samsung Health</summary><p>Export the night’s summary and compare it offline on a computer with a Samsung Health sleep export. You can see how often the estimates agree and which stage Samsung recorded at 06:48. Neither watch estimate proves when you were in light sleep.</p></details>
 </div>
@@ -98,23 +150,28 @@
 <h2>Set the week.<br><em>See the morning.</em></h2>
 <p>Give each alarm a name, pick your days and set a snooze length. Your watch confirms the change and keeps ringing on schedule even when your phone is away.</p>
 <h3>How long did it take?</h3>
-<p>See the first ring, every snooze count and the time you confirmed you were up. The last seven alarms show your average time to wake. Automatic checks are marked as estimates.</p>
+<p>Check when the alarm first rang, how often you snoozed and how long you took to get up. The chart shows your last seven alarms. Each report marks whether you confirmed the wake time or the watch estimated it.</p>
 <a class="try" href="#install">Get both apps <svg><use href="#down"/></svg></a>
 </div>
 <div class="handset" aria-label="Example phone screens">
-<div class="phone-top"><span>AdaptiveWake</span><span>Example</span></div>
+<div class="phone-top"><span>● &nbsp;Galaxy Watch</span><span>Interactive demo</span></div>
 <div id="phoneAlarms" hidden>
-<h3>Alarms</h3>
-<div class="panel blue"><small>NEXT ALARM</small><strong id="mobileTarget">07:00</strong><span>Morning · Weekdays</span></div>
-<div class="panel"><b>Repeat</b><div class="days"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i></div><div class="phone-line"><span>Wake window</span><span id="phoneWindow">30 min</span></div><div class="phone-line"><span>Snooze</span><span>5 min</span></div></div>
+<div class="panel blue"><small>NEXT ALARM</small><strong id="mobileTarget"></strong><span id="phoneNext"></span></div>
+<div class="phone-line phone-title"><h3>Alarms</h3><button id="phoneAdd">＋ Add</button></div>
+<div id="phoneCards"></div>
 </div>
 <div id="phoneReport">
 <h3>Mornings</h3>
-<div class="panel blue"><small>AVERAGE TIME TO WAKE</small><strong>3m 12s</strong>
-<div class="trend" aria-label="Example time to wake for seven alarms"><i style="height:25%"></i><i style="height:80%"></i><i style="height:32%"></i><i style="height:41%"></i><i style="height:88%"></i><i style="height:23%"></i><i style="height:51%"></i></div>
-<span>5 of 7 finished after one ring</span></div>
-<div class="panel"><div class="phone-line"><strong id="phoneWake">06:51</strong><span>Estimated</span></div>
-<b>3 min to wake</b><div class="phone-line"><span id="phoneFirst">First ring 06:48</span><span>0 snoozes</span></div></div>
+<div class="panel blue"><small>AVERAGE TIME TO WAKE</small><strong id="average">3m 12s</strong>
+<div class="trend" id="trend" aria-label="Example time to wake for seven alarms"></div>
+<span id="oneRing"></span></div>
+<div class="panel">
+<div class="phone-line"><strong id="phoneWake"></strong><span id="result"></span></div>
+<b id="duration"></b>
+<div class="phone-counts" id="counts"></div>
+<div id="phoneReason"></div>
+<div id="phoneFirst"></div>
+</div>
 </div>
 <div class="phone-tabs"><button id="alarmsTab" aria-pressed="false">Alarms</button><button id="reportTab" aria-pressed="true">Mornings</button></div>
 </div>
@@ -145,5 +202,4 @@
 </section>
 </main>
 <footer class="wrap"><a href="#top" class="brand"><img src="assets/mark.svg" alt="" width="28" height="28">AdaptiveWake</a><span>Made by <a href="https://github.com/FaizanTabassum">Faizan Tabassum</a></span><a href="https://github.com/FaizanTabassum/AdaptiveWake/issues">Send feedback ↗</a></footer>
-<dialog id="picker"><form method="dialog"><label>Latest wake time<input type="time" id="input" required></label><button class="cta" value="save">Apply to demo</button><button value="cancel" formnovalidate>Cancel</button></form></dialog>
 </body></html>
